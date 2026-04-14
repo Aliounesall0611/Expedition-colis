@@ -74,9 +74,15 @@ class ColisEchecController extends Controller
         $agentPost = $user->agentPost;
         $bureau    = $agentPost?->bureau;
 
+        //Le colis doit appartenir a ce bureau destinataire
         if (! $bureau || $colis->bureau_destinataire_id !== $bureau->id) {
             abort(403, "Ce colis n'appartient pas à votre bureau.");
         }
+
+        //On autorise le retour soit apres echec livraison, soit depuis le bureau ( apres 7 jours)
+        if (! in_array($colis->statuCourant, ['ECHEC_LIVRAISON_DOM', 'PRET_RETRAIT_BUREAU', 'ARRIVE_AU_BUREAU_DEST'])) {
+        return back()->with('error', "Ce colis ne peut pas être mis en retour depuis ce statut.");
+         }
 
         if ($colis->statuCourant !== 'ECHEC_LIVRAISON_DOM') {
             return back()->with('error', "Ce colis n'est pas en échec de livraison domicile.");
