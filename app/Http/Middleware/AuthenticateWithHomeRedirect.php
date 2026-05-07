@@ -17,7 +17,8 @@ class AuthenticateWithHomeRedirect
     public function handle(Request $request, Closure $next): Response
     {
         if (!Auth::check()) {
-            return redirect()->route('home');
+            //On renvoi la page d'accueil
+            return redirect()->route('login');
         }
 
         return $next($request);

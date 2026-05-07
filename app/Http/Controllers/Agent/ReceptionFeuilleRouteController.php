@@ -12,7 +12,9 @@ class ReceptionFeuilleRouteController extends Controller
 {
 public function create(){
     $user = Auth::user();
-    $bureau = $user->bureau; //relation belongsTo Bureau sur User
+    $agentPost = $user->agentPost;
+    $bureau = $agentPost?->bureau;
+   // $bureau = $user->bureau; //relation belongsTo Bureau sur User
     $bureauId = $bureau?->id; // on prend l'ID reel du bureau
 
     //Recuperer le bureau de l'agent
@@ -22,24 +24,30 @@ public function create(){
         return view('agent.feuilles.reception',[
             'hasBureau' => false,
             'feuilles' => collect(),
+            'feuillePrincipale' => null,
         ]);
     }
 
     //Les feuilles de routes EN_COURS qui arrivent dans son bureau
-    $feuilles = feuilleRoute::where('bureau_arrivee_id',$bureauId)
+    $feuilles = feuilleRoute::with(['convoyeur.user'])
+                              ->where('bureau_arrivee_id',$bureauId)
                               ->where('etat','EN_COURS')
-                              ->orderBy('date','desc')
+                              ->orderBy('date','asc')
                               ->get();
+
+    $feuillePrincipale = $feuilles->first() ?: null; //celle qu'on met en avant
 
     return view('agent.feuilles.reception',[
         'hasBureau' => true,
         'feuilles' => $feuilles,
+        'feuillePrincipale' => $feuillePrincipale,
     ]);
 }
 
     public function store(Request $request){
         $user = Auth::user();
-        $bureau = $user->bureau;
+        $agentPost = $user->agentPost;
+        $bureau = $agentPost?->bureau;
         $bureauId = $bureau?->id;
 
         if(!$bureauId){
@@ -73,6 +81,9 @@ public function create(){
          //Mettre a jour l'etat de la feuille de route
          $feuille->etat = 'TERMINER';
          $feuille->save();
+
+         // Debug rapide
+         // dd($feuille->fresh()->etat);
 
 
 

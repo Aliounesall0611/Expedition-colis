@@ -29,11 +29,51 @@
             Aucun bureau n'est associé à votre compte. Veuillez contacter l'administrateur.
         </div>
     @else
-        <div class="mt-3 mb-4 card">
-            <div class="card-body">
-                @if ($feuilles->isEmpty())
-                    <p>Aucune feuille de route en cours à livrer pour votre bureau.</p>
-                @else
+        @if ($feuilles->isEmpty())
+            <div class="mt-3 alert alert-info">
+                Aucune feuille de route en cours à livrer pour votre bureau.
+            </div>
+        @else
+
+            {{-- 1) Bloc "sac à enregistrer maintenant" --}}
+            @if(!empty($feuillePrincipale))
+                <div class="mt-3 mb-4 card border-primary">
+                    <div class="card-header bg-primary text-white">
+                        Sac à enregistrer maintenant
+                    </div>
+                    <div class="card-body">
+                        <p>
+                            <strong>Référence sac :</strong>
+                            {{ $feuillePrincipale->reference_colis ?? $feuillePrincipale->id }}
+                        </p>
+                        <p>
+                            <strong>Trajet :</strong>
+                            {{ $feuillePrincipale->bureau_exp }} → {{ $feuillePrincipale->bureau_dest }}
+                        </p>
+                        <p>
+                          <strong>Convoyeur :</strong>
+                              {{ $feuillePrincipale->convoyeur->user->prenom ?? '' }}
+                                {{ $feuillePrincipale->convoyeur->user->nom ?? '' }}
+                        </p>
+                        <p>
+                            <strong>Date :</strong>
+                            {{ \Carbon\Carbon::parse($feuillePrincipale->date)->format('d/m/Y') }}
+                        </p>
+
+                        <form action="{{ route('agent.feuilles.reception.store') }}" method="POST">
+                            @csrf
+                            <input type="hidden" name="feuille_route_id" value="{{ $feuillePrincipale->id }}">
+                            <button type="submit" class="btn btn-success">
+                                Confirmer la réception de ce sac
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            @endif
+
+            {{-- 2) Ton formulaire existant avec le select, pour choisir un autre sac si besoin --}}
+            <div class="mt-3 mb-4 card">
+                <div class="card-body">
                     <form action="{{ route('agent.feuilles.reception.store') }}" method="POST">
                         @csrf
 
@@ -42,8 +82,11 @@
                             <select name="feuille_route_id" class="form-select" required>
                                 <option value="">-- Sélectionner une feuille de route --</option>
                                 @foreach ($feuilles as $feuille)
-                                    <option value="{{ $feuille->id }}">
-                                        {{-- Affiche ce qui t'est le plus utile --}}
+                                    <option value="{{ $feuille->id }}"
+                                        @if(!empty($feuillePrincipale) && $feuille->id === $feuillePrincipale->id)
+                                            selected
+                                        @endif
+                                    >
                                         {{ $feuille->reference_colis }} -
                                         {{ $feuille->bureau_exp }} → {{ $feuille->bureau_dest }}
                                         ({{ \Carbon\Carbon::parse($feuille->date)->format('d/m/Y') }})
@@ -53,12 +96,13 @@
                         </div>
 
                         <button type="submit" class="btn btn-primary">
-                            Confirmer la réception du sac
+                            Confirmer la réception du sac sélectionné
                         </button>
                     </form>
-                @endif
+                </div>
             </div>
-        </div>
+
+        @endif
     @endif
 </div>
 @endsection

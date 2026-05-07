@@ -257,11 +257,16 @@ class ColisController extends Controller
     }
 
     // Option : vérifier qu’il est bien arrivé et pas déjà retiré
-    if ($colis->statuCourant !== 'ARRIVE_AU_BUREAU_DEST') {
+ /*   if ($colis->statuCourant !== 'ARRIVE_AU_BUREAU_DEST') {
         return back()
             ->withInput()
             ->with('error', "Ce colis n'est pas encore arrivé au bureau destinataire.");
-    }
+    }*/
+            if (! in_array($colis->statuCourant, ['ARRIVE_AU_BUREAU_DEST', 'PRET_RETRAIT_BUREAU'])) {
+    return back()
+        ->withInput()
+        ->with('error', "Ce colis n'est pas encore disponible au guichet de votre bureau.");
+            }
 
     return view('agent.colis.retrait-detail', [
         'colis' => $colis,
@@ -425,7 +430,7 @@ public function trackingRechercher(Request $request)
 
     $colis = coli::where('bureau_destinataire_id', $bureau->id)
         ->where('modeRetrait', 'DOMICILE')
-        ->whereIn('statuCourant', ['ARRIVE_AU_BUREAU_DEST','EN_ATTENTE_LIVRAISON_DOM', 'EN_LIVRAISON_DOM'])
+        ->whereIn('statuCourant', ['ARRIVE_AU_BUREAU_DEST','EN_ATTENTE_LIVRAISON_DOM'])
         ->latest()
         ->get();
 
@@ -558,7 +563,6 @@ public function storePreparationLivraison(Request $request, coli $colis)
         // Compter les colis existants pour ce bureau aujourd'hui
         $aujourdhui = Carbon::today()->toDateString();
         $count = coli::where('bureau_origine_id', $bureau->id)
-            ->whereDate('dateCreation', $aujourdhui)
             ->count();
 
         $numero = str_pad($count + 1, 4, '0', STR_PAD_LEFT);
