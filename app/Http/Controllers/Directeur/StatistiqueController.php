@@ -10,7 +10,42 @@ use Carbon\Carbon;
 
 class StatistiqueController extends Controller
 {
-    public function index(){
+    public function index(Request $request){
+        // 1) Période choisie pour "colis par date"
+        $periode = $request->input('periode', 'last_10_days');
+
+        switch ($periode) {
+            case 'last_10_days':
+                $start = Carbon::today()->subDays(9);   // aujourd'hui + 9 jours en arrière
+                $end   = Carbon::today();
+                break;
+
+            case 'this_month':
+                $start = Carbon::now()->startOfMonth();
+                $end   = Carbon::now()->endOfMonth();
+                break;
+
+            case 'last_month':
+                $start = Carbon::now()->subMonthNoOverflow()->startOfMonth();
+                $end   = Carbon::now()->subMonthNoOverflow()->endOfMonth();
+                break;
+
+            case 'this_year':
+                $start = Carbon::now()->startOfYear();
+                $end   = Carbon::now()->endOfYear();
+                break;
+
+            case 'last_year':
+                $start = Carbon::now()->subYear()->startOfYear();
+                $end   = Carbon::now()->subYear()->endOfYear();
+                break;
+
+            default:
+                $start = Carbon::today()->subDays(9);
+                $end   = Carbon::today();
+                break;
+        }
+
         //Total de colis
         $totalColis = coli::count();
 
@@ -36,6 +71,7 @@ class StatistiqueController extends Controller
 
         //Colis par date de creation(par jour,recent d'abord)
         $colisParDate = coli::select('dateCreation',DB::raw('count(*) as total'))
+                        ->whereBetween('dateCreation',[$start,$end])
                         ->groupBy('dateCreation')
                         ->orderBy('dateCreation','desc')
                         ->limit(10)
@@ -66,7 +102,8 @@ class StatistiqueController extends Controller
             'colisAujourdHui',
             'colisMois',
             'colisRetournes',
-            'tauxRetour'
+            'tauxRetour',
+            'periode',
         ));
     }
 }

@@ -6,7 +6,6 @@ use App\Http\Controllers\Agent\ReceptionFeuilleRouteController;
 use App\Http\Controllers\DirecteurDashboardController;
 use App\Http\Controllers\AgentDashboardController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\ConvoyeurDashboardController;
 use App\Http\Controllers\LivreurDashboardController;
 use App\Http\Controllers\BureauController;
 use App\Http\Controllers\Directeur\TarifController;
@@ -24,9 +23,11 @@ use App\Http\Controllers\Agent\ColisEchecController;
 use App\Http\Controllers\Agent\LivraisonAffectationController;
 use App\Http\Controllers\Convoyeur\ConvoyeurFeuilleController;
 use App\Http\Controllers\Convoyeur\ProfilController as ConvoyeurProfilController;
+use App\Http\Controllers\ConvoyeurDashboardController as ControllersConvoyeurDashboardController;
 use App\Http\Controllers\Directeur\ConvoyeurFeuilleRouteController;
 use App\Http\Controllers\Livreur\LivreurLivraisonController;
 use App\Http\Controllers\Livreur\LivreurProfilController;
+use App\Http\Controllers\Convoyeur\ConvoyeurDashboardController;
 
 /*
 |--------------------------------------------------------------------------
@@ -61,6 +62,9 @@ Route::middleware(['auth-home','role:DIRECTEUR','no-cache'])
         // Tableau de bord du directeur
         Route::get('/', [StatistiqueController::class,'index'])
             ->name('dashboard');
+        Route::get('/statistiques', [StatistiqueController::class,'index'])
+            ->name('statistiques.index');
+
 
         /*
          * Gestion des Bureaux
@@ -68,12 +72,14 @@ Route::middleware(['auth-home','role:DIRECTEUR','no-cache'])
         Route::resource('bureaux', DirecteurBureauController::class)
             ->parameters(['bureaux' => 'bureau'])
             ->except(['show']);
+        /* Route show ajoutée à la main */
+        Route::get('bureaux/{bureau}', [DirecteurBureauController::class, 'show'])
+             ->name('bureaux.show');
 
         /*
          * Gestion des Agents
          */
-        Route::resource('agents', AgentController::class)
-            ->except(['show']);
+        Route::resource('agents', AgentController::class);
 
         // Affecter un agent
         Route::get('agents/affectation', [AgentController::class, 'affectation'])
@@ -82,8 +88,7 @@ Route::middleware(['auth-home','role:DIRECTEUR','no-cache'])
         /*
          * Gestion des Convoyeurs
          */
-        Route::resource('convoyeurs', ConvoyeurController::class)
-            ->except(['show']);
+        Route::resource('convoyeurs', ConvoyeurController::class);
 
         // Création feuille de route
         Route::get('feuilles-route/create', [ConvoyeurController::class, 'createFeuilleRoute'])
@@ -102,16 +107,15 @@ Route::middleware(['auth-home','role:DIRECTEUR','no-cache'])
         /*
          * Gestion des Livreurs
          */
-        Route::resource('livreur', LivreurController::class)
-            ->except(['show']);
+        Route::resource('livreur', LivreurController::class);
 
         /*
          * Gestion des tarifs (ZONES)
          * -> noms : directeur.tarifs.index, directeur.tarifs.create, etc.
          */
         Route::resource('tarifs', TarifController::class)
-            ->except(['show'])
-            ->names('tarifs');
+            ->names('tarifs')
+            ->parameters(['tarifs' => 'tarif_zone']);
 
         /*
          * Gestion des règles de tarifs
@@ -242,16 +246,17 @@ Route::middleware(['auth-home', 'role:AGENT_POSTE', 'no-cache'])
             // Ressource colis (liste + création + détails)
         Route::resource('colis', ColisController::class);
     });
+
 Route::middleware(['auth-home','role:CONVOYEUR','no-cache'])
     ->prefix('convoyeur')
     ->name('convoyeur.')
     ->group(function () {
-    //Dashboard du convoyeur
-    Route::get('/dashboard', function () {
-        return redirect()->route('convoyeur.feuilles.index');
-    })->name('dashboard');
 
-    //Mes feuilles de route
+    // Dashboard du convoyeur (utilise le contrôleur invocable)
+    Route::get('/dashboard', ConvoyeurDashboardController::class)
+        ->name('dashboard');
+
+    // Mes feuilles de route
     Route::get('/feuilles',[ConvoyeurFeuilleController::class,'index'])
         ->name('feuilles.index');
 

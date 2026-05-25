@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Directeur;
 use App\Http\Controllers\Controller;
 use App\Models\agent_post;
 use App\Models\Bureau;
+use App\Models\coli;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 
 class AgentController extends Controller
@@ -70,9 +72,42 @@ class AgentController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(agent_post $agent)
     {
-        //
+        $agent->load(['user', 'bureau']);
+
+    // Tous les colis rattachés à cet agent
+    $colisQuery = coli::where('agent_post_id', $agent->id);
+
+    $totalColis = (clone $colisQuery)->count();
+
+    // Colis livrés (bureau + domicile)
+    $colisLivres = (clone $colisQuery)
+        ->whereIn('statuCourant', ['LIVRE_BUREAU', 'LIVRE_DOMICILE'])
+        ->count();
+
+    // Colis retournés (retournés à l’origine)
+    $colisRetournes = (clone $colisQuery)
+        ->where('statuCourant', 'RETOURNE_ORIGINE')
+        ->count();
+
+    // Colis créés ce mois-ci (en utilisant dateCreation)
+    $debutMois = Carbon::now()->startOfMonth();
+
+    $colisMois = (clone $colisQuery)
+        ->whereBetween('dateCreation', [
+            $debutMois->toDateString(),
+            Carbon::now()->toDateString()
+        ])
+        ->count();
+
+    return view('directeur.agents.show', compact(
+        'agent',
+        'totalColis',
+        'colisLivres',
+        'colisRetournes',
+        'colisMois'
+    ));
     }
 
     /**

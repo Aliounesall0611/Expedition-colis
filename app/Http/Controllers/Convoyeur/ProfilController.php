@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 class ProfilController extends Controller
 {
     public function edit(){
+        dd('convoyeur profil edit'); // temporaire
         $user = Auth::user(); //seulement avec un convoyeur connecter
 
         return view('convoyeur.profil.edit', compact('user'));

@@ -16,7 +16,10 @@ class RegleTarifController extends Controller
             ->orderBy('poidsMin')
             ->paginate(10);
 
-        return view('directeur.tarifs.regles.index', compact('regles'));
+        // Toutes les zones pour le select "Ajouter une règle"
+    $zones = tarif_zone::orderBy('nomZone')->get();
+
+        return view('directeur.tarifs.regles.index', compact('regles', 'zones'));
     }
 
     /**

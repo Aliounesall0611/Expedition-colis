@@ -8,6 +8,9 @@ use App\Models\Departement;
 use App\Models\Region;
 use App\Models\tarif_zone;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use App\Models\coli;
+use Illuminate\Support\Facades\DB;
 
 class BureauController extends Controller
 {
@@ -72,10 +75,45 @@ class BureauController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
-    {
-        //
+    public function show(Bureau $bureau)
+{
+    // Période : 12 derniers mois
+    $debut = now()->subMonths(11)->startOfMonth();
+    $fin   = now()->endOfMonth();
+
+    // Récupérer les colis du bureau groupés par mois
+    $stats = coli::where('bureau_origine_id', $bureau->id)
+        ->whereBetween('created_at', [$debut, $fin])
+       ->selectRaw('strftime("%Y-%m", created_at) as mois, COUNT(*) as total')
+        ->groupBy('mois')
+        ->orderBy('mois')
+        ->pluck('total', 'mois');   // ['2026-01' => 12, '2026-03' => 5, ...]
+
+    // Construire les 12 mois continus + valeurs (0 si aucun colis)
+    $labelsMois   = [];
+    $valeursColis = [];
+
+    $periode = new \DatePeriod(
+        $debut,
+        new \DateInterval('P1M'),
+        $fin->copy()->addMonth()->startOfMonth()
+    );
+
+    foreach ($periode as $date) {
+        $cle   = $date->format('Y-m');
+        $label = $date->format('m/Y'); // ex: "01/2026"
+
+        $labelsMois[]   = $label;
+        $valeursColis[] = $stats[$cle] ?? 0;
     }
+
+
+    return view('directeur.bureaux.show', compact(
+        'bureau',
+        'labelsMois',
+        'valeursColis'
+    ));
+}
 
     /**
      * Show the form for editing the specified resource.

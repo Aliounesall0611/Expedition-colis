@@ -49,7 +49,7 @@ class LoginController extends Controller
         $request->session()->regenerateToken();
 
         // Rediriger vers l'accueil et ajouter un header pour effacer le cache du navigateur
-        $response = redirect()->route('home');
+        $response = redirect()->route('login');
         $response->header('Clear-Site-Data', '"cache", "cookies", "storage"');
         return $response;
     }

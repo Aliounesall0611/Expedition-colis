@@ -146,6 +146,7 @@ class ColisController extends Controller
             'destinataire_nom' => $data['destinataire_nom'],
             'destinataire_prenom' => $data['destinataire_prenom'],
             'destinataire_telephone' => $data['destinataire_telephone'],
+            'agent_post_id' => $agentPost->id,
         ]);
 
         //Creation du paiement si mode "A_LENVOI"

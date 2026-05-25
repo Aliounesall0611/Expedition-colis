@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Directeur;
 
 use App\Http\Controllers\Controller;
 use App\Models\livreur;
+use App\Models\livraison_domicile;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Carbon\Carbon;
 
 class LivreurController extends Controller
 {
@@ -70,9 +72,56 @@ class LivreurController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(livreur $livreur)
     {
-        //
+        $livreur->load('user');
+
+    // Base de la requête : livraisons à domicile de ce livreur
+    $livraisonsQuery = livraison_domicile::where('livreur_id', $livreur->id);
+
+    // Total de livraisons
+    $totalLivraisons = (clone $livraisonsQuery)->count();
+
+    // Livraisons réussies (adapte les états à ta table)
+    $livraisonsReussies = (clone $livraisonsQuery)
+        ->where('etat', 'LIVRE')
+        ->count();
+
+    // Livraisons en échec
+    $livraisonsEchec = (clone $livraisonsQuery)
+        ->where('etat', 'ECHEC')
+        ->count();
+
+    $livraisonsRecentes = (clone $livraisonsQuery)
+    ->with('colis')    // si tu as bien la relation dans livraison_domicile
+    ->orderByDesc('date')
+    ->limit(5)
+    ->get();
+
+    // Livraisons de ce mois‑ci (basé sur la colonne "date")
+    $debutMois = Carbon::now()->startOfMonth();
+
+    $livraisonsMois = (clone $livraisonsQuery)
+        ->whereBetween('date', [
+            $debutMois->toDateString(),
+            Carbon::now()->toDateString(),
+        ])
+        ->count();
+
+    // Taux de réussite (en %)
+    $tauxReussite = $totalLivraisons > 0
+        ? round(($livraisonsReussies / $totalLivraisons) * 100)
+        : 0;
+
+    return view('directeur.livreur.show', compact(
+        'livreur',
+        'totalLivraisons',
+        'livraisonsReussies',
+        'livraisonsEchec',
+        'livraisonsRecentes',
+        'livraisonsMois',
+        'tauxReussite'
+    ));
     }
 
     /**

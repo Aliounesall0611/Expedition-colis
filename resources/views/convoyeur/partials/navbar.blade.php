@@ -1,8 +1,8 @@
 <nav class="sb-topnav navbar navbar-expand navbar-dark bg-dark">
     <!-- Navbar Brand-->
-    <a class="navbar-brand ps-3" href="{{ route('agent.dashboard') }}">
-    <i class="fas fa-home me-2"></i>
-    YONEMAKO - Convoyeur
+    <a class="navbar-brand ps-3" href="{{ route('convoyeur.dashboard') }}">
+    <i class="fas fa-shipping-fast me-1"></i>
+    YONEMAKO
     </a>
 
     <!-- Sidebar Toggle-->
@@ -11,7 +11,7 @@
     </button>
 
     {{-- Date du jour --}}
-    <span class="navbar-text text-white ms-auto me-3">
+    <span class="text-white navbar-text ms-auto me-3">
         <i class="fas fa-calendar-alt me-1"></i>
         {{ \Carbon\Carbon::now()->locale('fr')->translatedFormat('d F Y') }}
     </span>

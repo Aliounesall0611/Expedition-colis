@@ -51,5 +51,52 @@
     <script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js" crossorigin="anonymous"></script>
     <script src="{{ asset('panel/js/datatables-simple-demo.js') }}"></script>
     @stack('scripts')
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const el = document.getElementById('convoyeur-typing');
+        if (!el) return;
+
+        const messages = [
+            "Bienvenue, convoyeur",
+            "Suivez vos feuilles de route",
+            "Assurez le bon acheminement des colis !"
+        ];
+
+        let messageIndex = 0;
+        let charIndex = 0;
+        let isDeleting = false;
+        const typingSpeed = 80;      // vitesse de frappe
+        const pauseBetween = 1500;   // pause entre deux phrases
+
+        function type() {
+            const current = messages[messageIndex];
+            const visibleText = current.substring(0, charIndex);
+
+            el.textContent = visibleText;
+
+            if (!isDeleting && charIndex < current.length) {
+                charIndex++;
+                setTimeout(type, typingSpeed);
+            } else if (isDeleting && charIndex > 0) {
+                charIndex--;
+                setTimeout(type, typingSpeed / 2);
+            } else {
+                // Changement d'état (fin de mot ou fin de suppression)
+                if (!isDeleting) {
+                    isDeleting = true;
+                    setTimeout(type, pauseBetween);
+                } else {
+                    isDeleting = false;
+                    messageIndex = (messageIndex + 1) % messages.length;
+                    setTimeout(type, typingSpeed);
+                }
+            }
+        }
+
+        type();
+    });
+</script>
+
+@stack('scripts')
 </body>
 </html>

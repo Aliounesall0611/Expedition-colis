@@ -1,7 +1,7 @@
-<nav class="sb-topnav navbar navbar-expand navbar-dark bg-dark">
+<nav class="shadow-lg sb-topnav navbar navbar-expand navbar-dark bg-dark">
     <!-- Navbar Brand-->
     <a class="navbar-brand ps-3" href="{{ route('directeur.dashboard') }}">
-    <i class="fas fa-tachometer-alt me-2"></i>
+    <i class="fas fa-shipping-fast me-1"></i>
     YONEMAKO
     </a>
 
@@ -11,7 +11,7 @@
     </button>
 
     {{-- Date du jour --}}
-    <span class="navbar-text text-white ms-auto me-3">
+    <span class="text-white navbar-text ms-auto me-3">
         <i class="fas fa-calendar-alt me-1"></i>
         {{ \Carbon\Carbon::now()->locale('fr')->translatedFormat('d F Y') }}
     </span>
@@ -24,10 +24,10 @@
                 <i class="fas fa-user fa-fw"></i>
             </a>
             <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
-                <li><a class="dropdown-item" href="{{ route('directeur.profil.edit') }}"><i class="fas fa-user fa-fw"></i>Profil</a></li>
+                <li><a class="dropdown-item" href="{{ route('directeur.profil.edit') }}"><i class="fas fa-user fa-fw me-2"></i>Profil</a></li>
                 <li><hr class="dropdown-divider" /></li>
                 <li>
-                    <a class="dropdown-item" href="{{ route('logout') }}"><i class="fas fa-sign-out-alt fa-fw"></i>Logout</a>
+                    <a class="dropdown-item" href="{{ route('logout') }}"><i class="fas fa-power-off fa-fw me-2"></i>Déconnexion</a>
                 </li>
             </ul>
         </li>

@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Directeur;
 use App\Http\Controllers\Controller;
 use App\Models\convoyeur;
 use App\Models\User;
+use App\Models\feuilleRoute;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 
 class ConvoyeurController extends Controller
@@ -74,9 +76,44 @@ class ConvoyeurController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(convoyeur $convoyeur)
     {
-        //
+        $convoyeur->load('user');
+
+        // Base de la requête : feuilles de route de ce convoyeur
+    $feuillesQuery = feuilleRoute::where('convoyeur_id', $convoyeur->id);
+
+
+    // Total de feuilles de route
+    $totalFeuilles = (clone $feuillesQuery)->count();
+
+    // En cours (adapte les statuts selon ta table)
+    $feuillesEnCours = (clone $feuillesQuery)
+        ->whereIn('statut', ['EN_COURS', 'EN_ROUTE'])
+        ->count();
+
+    // Terminées
+    $feuillesTerminees = (clone $feuillesQuery)
+        ->where('statut', 'TERMINEE')
+        ->count();
+
+    // Feuilles du mois (en se basant sur created_at ou date_depart)
+    $debutMois = Carbon::now()->startOfMonth();
+
+    $feuillesMois = (clone $feuillesQuery)
+        ->whereBetween('created_at', [
+            $debutMois,
+            Carbon::now()
+        ])
+        ->count();
+
+        return view('directeur.convoyeur.show', compact(
+            'convoyeur',
+            'totalFeuilles',
+            'feuillesEnCours',
+            'feuillesTerminees',
+            'feuillesMois'
+        ));
     }
 
     /**

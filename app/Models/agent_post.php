@@ -17,6 +17,11 @@ class agent_post extends Model
         'directeur_id',
     ];
 
+    public function colis()
+{
+    return $this->hasMany(coli::class, 'agent_post_id');
+}
+
     public function user(){
         return $this->belongsTo(User::class);
     }

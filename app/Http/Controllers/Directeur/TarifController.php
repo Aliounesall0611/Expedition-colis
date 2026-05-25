@@ -83,4 +83,29 @@ class TarifController extends Controller
             ->route('directeur.tarifs.index')
             ->with('success', 'Zone tarifaire supprimée avec succès.');
     }
+
+    public function show(tarif_zone $tarif_zone)
+{
+    // Charge les règles tarifaires associées
+    $tarif_zone->load('regles');
+
+    // Quelques données dérivées utiles pour la vue
+    $nombreRegles = $tarif_zone->regles->count();
+
+    // Exemple : bornes min / max sur le poids ou le prix (à adapter selon tes colonnes)
+    $poidsMin = $tarif_zone->regles->min('poidsMin');
+    $poidsMax = $tarif_zone->regles->max('poidsMax');
+
+    $prixMin = $tarif_zone->regles->min('prix');
+    $prixMax = $tarif_zone->regles->max('prix');
+
+    return view('directeur.tarifs.show', compact(
+        'tarif_zone',
+        'nombreRegles',
+        'poidsMin',
+        'poidsMax',
+        'prixMin',
+        'prixMax'
+    ));
+}
 }
