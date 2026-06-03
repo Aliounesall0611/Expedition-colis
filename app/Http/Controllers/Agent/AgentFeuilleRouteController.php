@@ -11,18 +11,19 @@ use Illuminate\Support\Facades\Auth;
 
 class AgentFeuilleRouteController extends Controller
 {
-    // Choisir le bureau destinataire et les colis à mettre dans le sac
+    /**
+     * Choisir le bureau destinataire et les colis à mettre dans le sac
+     */
     public function create(Request $request)
     {
-        $user      = Auth::user();
+        $user = Auth::user();
         $agentPost = $user->agentPost;
-        $bureau    = $agentPost?->bureau;
+        $bureau = $agentPost?->bureau;
 
-        if (! $bureau) {
+        if (!$bureau) {
             abort(403, "Aucun bureau associé à votre compte.");
         }
 
-        // Bureau destinataire sélectionné
         $bureauDestId = $request->input('bureau_destinataire_id');
 
         // Tous les bureaux possibles comme destinataires
@@ -31,13 +32,20 @@ class AgentFeuilleRouteController extends Controller
             ->get();
 
         $colis = collect();
+        $colisRetour = collect();
 
         if ($bureauDestId) {
-            // Colis ENREGISTRE de ce bureau vers ce bureau destinataire
+            // 1. Colis ENREGISTRE de ce bureau vers ce bureau destinataire (expédition normale)
             $colis = coli::where('bureau_origine_id', $bureau->id)
                 ->where('bureau_destinataire_id', $bureauDestId)
                 ->where('statuCourant', 'ENREGISTRE')
                 ->orderBy('dateCreation', 'desc')
+                ->get();
+
+            // 2. Colis EN_RETOUR_ORIGINE de ce bureau (retours à renvoyer)
+            $colisRetour = coli::where('bureau_destinataire_id', $bureau->id)
+                ->where('statuCourant', 'EN_RETOUR_ORIGINE')
+                ->orderBy('dateRetourInitie', 'desc')
                 ->get();
         }
 
@@ -45,23 +53,25 @@ class AgentFeuilleRouteController extends Controller
             'bureauOrigine'       => $bureau,
             'bureauxDest'         => $bureauxDest,
             'colis'               => $colis,
+            'colisRetour'         => $colisRetour,
             'bureauDestSelection' => $bureauDestId,
         ]);
     }
 
-    // Création de la feuille de route + attache des colis
+    /**
+     * Création de la feuille de route + attache des colis
+     */
     public function store(Request $request)
     {
-        $user      = Auth::user();
+        $user = Auth::user();
         $agentPost = $user->agentPost;
-        $bureau    = $agentPost?->bureau;
+        $bureau = $agentPost?->bureau;
 
-        if (! $bureau) {
+        if (!$bureau) {
             abort(403, "Aucun bureau associé à votre compte.");
         }
 
         $data = $request->validate([
-            // CORRECTION : underscore au lieu de tiret
             'bureau_arrivee_id' => ['required', 'exists:bureaux,id'],
             'colis_ids'         => ['required', 'array'],
             'colis_ids.*'       => ['required', 'exists:colis,id'],
@@ -69,14 +79,19 @@ class AgentFeuilleRouteController extends Controller
 
         $bureauDest = Bureau::findOrFail($data['bureau_arrivee_id']);
 
-        // Ne prendre que les colis ENREGISTRE de ce bureau vers ce destinataire
-        $colis = coli::whereIn('id', $data['colis_ids'])
+        // Séparer les colis normaux des colis de retour
+        $colisNormaux = coli::whereIn('id', $data['colis_ids'])
             ->where('bureau_origine_id', $bureau->id)
             ->where('bureau_destinataire_id', $bureauDest->id)
             ->where('statuCourant', 'ENREGISTRE')
             ->get();
 
-        if ($colis->isEmpty()) {
+        $colisRetour = coli::whereIn('id', $data['colis_ids'])
+            ->where('bureau_destinataire_id', $bureau->id)
+            ->where('statuCourant', 'EN_RETOUR_ORIGINE')
+            ->get();
+
+        if ($colisNormaux->isEmpty() && $colisRetour->isEmpty()) {
             return back()->with('error', 'Aucun colis valide sélectionné pour ce sac.');
         }
 
@@ -85,9 +100,9 @@ class AgentFeuilleRouteController extends Controller
 
         // Création de la feuille de route
         $feuille = feuilleRoute::create([
-            'reference'         => $referenceSac, // nécessite la colonne + fillable
-            'reference_colis' => $colis->pluck('reference')->join(', '), // liste des références des colis
-            'convoyeur_id'      => null,          // à affecter plus tard
+            'reference'         => $referenceSac,
+            'reference_colis'   => $colisNormaux->pluck('reference')->merge($colisRetour->pluck('reference'))->join(', '),
+            'convoyeur_id'      => null,
             'bureau_depart_id'  => $bureau->id,
             'bureau_arrivee_id' => $bureauDest->id,
             'date'              => now()->toDateString(),
@@ -97,46 +112,55 @@ class AgentFeuilleRouteController extends Controller
             'bureau_dest'       => $bureauDest->nom,
         ]);
 
-        // Attacher les colis à la feuille de route (table pivot colis_feuille_route)
-        $feuille->colis()->attach($colis->pluck('id')->all());
+        // Attacher les colis à la feuille de route
+        $tousColisIds = $colisNormaux->pluck('id')->merge($colisRetour->pluck('id'))->all();
+        $feuille->colis()->attach($tousColisIds);
 
         // Mettre à jour le statut des colis
-        coli::whereIn('id', $colis->pluck('id'))
-            ->update(['statuCourant' => 'EN_EXPEDITION']);
+        if ($colisNormaux->isNotEmpty()) {
+            coli::whereIn('id', $colisNormaux->pluck('id'))
+                ->update(['statuCourant' => 'EN_EXPEDITION']);
+        }
+
+        // Les colis de retour restent en EN_RETOUR_ORIGINE jusqu'à réception du sac
+        // Ils seront mis à jour lors de la réception du sac
 
         return redirect()
-            ->route('agent.dashboard')
-            ->with('success', "Feuille de route {$feuille->reference} créée pour {$bureauDest->nom} avec {$colis->count()} colis.");
+            ->route('agent.feuilles.index')
+            ->with('success', "Feuille de route {$feuille->reference} créée pour {$bureauDest->nom} avec " . count($tousColisIds) . " colis.");
     }
 
-    //Methode index
+    /**
+     * Liste des sacs
+     */
     public function index()
-{
-    $user      = Auth::user();
-    $agentPost = $user->agentPost;
-    $bureau    = $agentPost?->bureau;
+    {
+        $user = Auth::user();
+        $agentPost = $user->agentPost;
+        $bureau = $agentPost?->bureau;
 
-    if (! $bureau) {
-        abort(403, "Aucun bureau associé à votre compte.");
+        if (!$bureau) {
+            abort(403, "Aucun bureau associé à votre compte.");
+        }
+
+        $feuilles = feuilleRoute::with(['bureauDepart', 'bureauArrivee', 'convoyeur'])
+            ->where('bureau_depart_id', $bureau->id)
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->get();
+
+        return view('agent.feuilles.index', [
+            'bureau'   => $bureau,
+            'feuilles' => $feuilles,
+        ]);
     }
 
-    // Tous les sacs créés depuis CE bureau
-    $feuilles = feuilleRoute::with(['bureauDepart', 'bureauArrivee', 'convoyeur'])
-        ->where('bureau_depart_id', $bureau->id)
-        ->orderByDesc('date')
-        ->orderByDesc('id')
-        ->get();
-
-    return view('agent.feuilles.index', [
-        'bureau'   => $bureau,
-        'feuilles' => $feuilles,
-    ]);
-}
-
-    // Génération de la référence unique du sac
+    /**
+     * Génération de la référence unique du sac
+     */
     private function genererReferenceSac(Bureau $origine, Bureau $dest): string
     {
-        $date     = now()->format('Ymd');
+        $date = now()->format('Ymd');
         $codeOrig = $origine->codeInterne ?? 'XXX';
         $codeDest = $dest->codeInterne ?? 'YYY';
 
@@ -147,7 +171,6 @@ class AgentFeuilleRouteController extends Controller
 
         $numero = str_pad($count + 1, 3, '0', STR_PAD_LEFT);
 
-        // Exemple : SAC-DK-TH-20260407-001
-        return "YNM-{$codeOrig}-{$codeDest}-{$date}-{$numero}";
+        return "SAC-{$codeOrig}-{$codeDest}-{$date}-{$numero}";
     }
 }

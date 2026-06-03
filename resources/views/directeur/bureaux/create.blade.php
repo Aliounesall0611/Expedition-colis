@@ -3,184 +3,361 @@
 @section('title', 'Ajouter un bureau')
 
 @section('content')
-<div class="px-4 container-fluid">
+<div class="container-fluid px-4 py-4">
 
-    {{-- En-tête --}}
-    <div class="mt-4 mb-3 d-flex align-items-center justify-content-between">
-        <div>
-            <h1 class="mb-1 h3">Ajouter un bureau</h1>
-            <p class="mb-0 text-muted small">
-                Renseignez les informations du nouveau bureau pour l’intégrer au réseau.
-            </p>
-        </div>
-
-        <a href="{{ route('directeur.bureaux.index') }}" class="btn btn-outline-secondary btn-sm">
-            <i class="fas fa-arrow-left me-1"></i>
-            Retour à la liste
-        </a>
-    </div>
-
-    {{-- Affichage des erreurs --}}
-    @if ($errors->any())
-        <div class="alert alert-danger alert-dismissible fade show">
-            <i class="fas fa-exclamation-triangle me-2"></i>
-            <strong>Veuillez corriger les erreurs suivantes :</strong>
-            <ul class="mt-1 mb-0">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
-        </div>
-    @endif
-
-    <div class="mb-4 border-0 shadow-sm card">
-        <div class="pb-0 bg-white border-0 card-header">
-            <div class="d-flex align-items-center">
-                <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
-                     style="width: 42px; height: 42px; background: rgba(230, 126, 34, 0.1);">
-                    <i class="fas fa-building text-warning"></i>
-                </div>
-                <div>
-                    <h2 class="mb-0 h6">Informations du bureau</h2>
-                    <small class="text-muted">
-                        Localisation, identification interne et paramètres tarifaires.
-                    </small>
+    {{-- En-tête avec dégradé orange --}}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm" style="background: linear-gradient(135deg, #2c1a0a 0%, #4a2c14 50%, #ffd078 100%);">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div class="text-white">
+                            <div class="d-flex align-items-center gap-3 mb-2">
+                                <div class="bg-white bg-opacity-25 rounded-circle p-2">
+                                    <i class="fas fa-building fa-2x"></i>
+                                </div>
+                                <div>
+                                    <h1 class="h3 mb-1 fw-bold">Ajouter un bureau</h1>
+                                    <p class="mb-0 opacity-75">
+                                        <i class="fas fa-plus-circle me-1"></i>
+                                        Renseignez les informations du nouveau bureau pour l'intégrer au réseau
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <a href="{{ route('directeur.bureaux.index') }}" class="btn btn-light">
+                                <i class="fas fa-arrow-left me-2"></i>Retour à la liste
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
+    </div>
 
-        <div class="mt-3 card-body">
-            <form action="{{ route('directeur.bureaux.store') }}" method="POST">
-                @csrf
-
-                {{-- Ligne 1 : Région / Département --}}
-                <div class="row g-3">
-                    {{-- Région --}}
-                    <div class="col-md-6">
-                        <label class="form-label">Région <span class="text-danger">*</span></label>
-                        <select name="region_id" class="form-select @error('region_id') is-invalid @enderror" required>
-                            <option value="">-- Choisir une région --</option>
-                            @foreach ($regions as $region)
-                                <option value="{{ $region->id }}"
-                                    {{ old('region_id') == $region->id ? 'selected' : '' }}>
-                                    {{ $region->nom }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('region_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    {{-- Département --}}
-                    <div class="col-md-6">
-                        <label class="form-label">Département <span class="text-danger">*</span></label>
-                        <select name="departement_id" class="form-select @error('departement_id') is-invalid @enderror" required>
-                            <option value="">-- Choisir un département --</option>
-                            @foreach ($departements as $dep)
-                                <option value="{{ $dep->id }}"
-                                    {{ old('departement_id') == $dep->id ? 'selected' : '' }}>
-                                    {{ $dep->nom }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('departement_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
-
-                {{-- Ligne 2 : Nom / Code interne --}}
-                <div class="mt-1 row g-3">
-                    {{-- Nom --}}
-                    <div class="col-md-6">
-                        <label class="form-label">Nom du bureau <span class="text-danger">*</span></label>
-                        <input type="text" name="nom"
-                               class="form-control @error('nom') is-invalid @enderror"
-                               value="{{ old('nom') }}" required>
-                        @error('nom')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    {{-- Code interne --}}
-                    <div class="col-md-6">
-                        <label class="form-label">Code interne <span class="text-danger">*</span></label>
-                        <input type="text" name="codeInterne"
-                               class="form-control @error('codeInterne') is-invalid @enderror"
-                               value="{{ old('codeInterne') }}" required>
-                        <div class="form-text">
-                            Identifiant court utilisé en interne (ex : DK-001).
-                        </div>
-                        @error('codeInterne')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                </div>
-
-                {{-- Adresse --}}
-                <div class="mt-3">
-                    <label class="form-label">Adresse complète <span class="text-danger">*</span></label>
-                    <input type="text" name="adresse"
-                           class="form-control @error('adresse') is-invalid @enderror"
-                           value="{{ old('adresse') }}" required>
-                    @error('adresse')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
-
-                {{-- Ligne 3 : Zone tarifaire + Actif --}}
-                <div class="mt-3 row g-3">
-                    {{-- Zone tarifaire optionnelle --}}
-                    <div class="col-md-8">
-                        <label class="form-label">Zone tarifaire (optionnel)</label>
-                        <select name="tarif_zone_id" class="form-select @error('tarif_zone_id') is-invalid @enderror">
-                            <option value="">-- Aucune zone associée --</option>
-                            @foreach($tarifZones as $zone)
-                                <option value="{{ $zone->id }}"
-                                    {{ old('tarif_zone_id') == $zone->id ? 'selected' : '' }}>
-                                    {{ $zone->nomZone }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('tarif_zone_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                        <div class="form-text">
-                            Permet de lier automatiquement les tarifs d’expédition à ce bureau.
+    {{-- Messages d'erreur --}}
+    @if ($errors->any())
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-exclamation-triangle fa-2x me-3"></i>
+                        <div>
+                            <strong>Veuillez corriger les erreurs suivantes :</strong>
+                            <ul class="mb-0 mt-2">
+                                @foreach ($errors->all() as $error)
+                                    <li><i class="fas fa-times-circle me-1"></i>{{ $error }}</li>
+                                @endforeach
+                            </ul>
                         </div>
                     </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            </div>
+        </div>
+    @endif
 
-                    {{-- Actif --}}
-                    <div class="col-md-4 d-flex align-items-center">
-                        <div class="mt-3 form-check mt-md-4">
-                            <input type="checkbox" name="actif" id="actif" class="form-check-input"
-                                   value="1" {{ old('actif', '1') ? 'checked' : '' }}>
-                            <label class="form-check-label" for="actif">
-                                Bureau actif
-                            </label>
-                            <div class="form-text">
-                                Décochez pour désactiver temporairement ce bureau.
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 pt-4">
+                    <div class="d-flex align-items-center">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                             style="width: 48px; height: 48px; background: rgba(255, 208, 120, 0.15);">
+                            <i class="fas fa-info-circle fa-2x" style="color: #ffd078;"></i>
+                        </div>
+                        <div>
+                            <h5 class="mb-0" style="color: #b8860b;">Informations du bureau</h5>
+                            <small class="text-muted">Localisation, identification interne et paramètres tarifaires</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-body p-4">
+                    <form action="{{ route('directeur.bureaux.store') }}" method="POST" id="bureauForm">
+                        @csrf
+
+                        {{-- Ligne 1 : Région / Département --}}
+                        <div class="row g-3 mb-3">
+                            {{-- Région --}}
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-map-marker-alt me-1" style="color: #ffd078;"></i>
+                                    Région <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background: #ffd078; border: none;">
+                                        <i class="fas fa-globe" style="color: #2c1a0a;"></i>
+                                    </span>
+                                    <select name="region_id" class="form-select @error('region_id') is-invalid @enderror" required>
+                                        <option value="">-- Choisir une région --</option>
+                                        @foreach ($regions as $region)
+                                            <option value="{{ $region->id }}"
+                                                {{ old('region_id') == $region->id ? 'selected' : '' }}>
+                                                {{ $region->nom }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                @error('region_id')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
+
+                            {{-- Département --}}
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-city me-1" style="color: #ffd078;"></i>
+                                    Département <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background: #ffd078; border: none;">
+                                        <i class="fas fa-building" style="color: #2c1a0a;"></i>
+                                    </span>
+                                    <select name="departement_id" class="form-select @error('departement_id') is-invalid @enderror" required>
+                                        <option value="">-- Choisir un département --</option>
+                                        @foreach ($departements as $dep)
+                                            <option value="{{ $dep->id }}"
+                                                {{ old('departement_id') == $dep->id ? 'selected' : '' }}>
+                                                {{ $dep->nom }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                @error('departement_id')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
                             </div>
                         </div>
-                    </div>
-                </div>
 
-                {{-- Boutons --}}
-                <div class="gap-2 mt-4 d-flex justify-content-end">
-                    <a href="{{ route('directeur.bureaux.index') }}" class="border btn btn-light">
-                        <i class="fas fa-times me-1"></i>
-                        Annuler
-                    </a>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-save me-1"></i>
-                        Enregistrer le bureau
-                    </button>
-                </div>
+                        {{-- Ligne 2 : Nom / Code interne --}}
+                        <div class="row g-3 mb-3">
+                            {{-- Nom --}}
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-tag me-1" style="color: #ffd078;"></i>
+                                    Nom du bureau <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background: #ffd078; border: none;">
+                                        <i class="fas fa-building" style="color: #2c1a0a;"></i>
+                                    </span>
+                                    <input type="text" name="nom"
+                                           class="form-control @error('nom') is-invalid @enderror"
+                                           value="{{ old('nom') }}" required>
+                                </div>
+                                @error('nom')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
 
-            </form>
+                            {{-- Code interne --}}
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-qrcode me-1" style="color: #ffd078;"></i>
+                                    Code interne <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background: #ffd078; border: none;">
+                                        <i class="fas fa-hashtag" style="color: #2c1a0a;"></i>
+                                    </span>
+                                    <input type="text" name="codeInterne"
+                                           class="form-control @error('codeInterne') is-invalid @enderror"
+                                           value="{{ old('codeInterne') }}" required>
+                                </div>
+                                <div class="form-text">
+                                    <i class="fas fa-info-circle me-1" style="color: #ffd078;"></i>
+                                    Identifiant court utilisé en interne (ex : DK-001)
+                                </div>
+                                @error('codeInterne')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        </div>
+
+                        {{-- Adresse --}}
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">
+                                <i class="fas fa-location-dot me-1" style="color: #ffd078;"></i>
+                                Adresse complète <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text" style="background: #ffd078; border: none;">
+                                    <i class="fas fa-map-pin" style="color: #2c1a0a;"></i>
+                                </span>
+                                <input type="text" name="adresse"
+                                       class="form-control @error('adresse') is-invalid @enderror"
+                                       value="{{ old('adresse') }}" required>
+                            </div>
+                            @error('adresse')
+                                <small class="text-danger">{{ $message }}</small>
+                            @enderror
+                        </div>
+
+                        {{-- Ligne 3 : Zone tarifaire + Actif --}}
+                        <div class="row g-3 mb-3">
+                            {{-- Zone tarifaire --}}
+                            <div class="col-md-8">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-tachometer-alt me-1" style="color: #ffd078;"></i>
+                                    Zone tarifaire
+                                </label>
+                                <select name="tarif_zone_id" class="form-select @error('tarif_zone_id') is-invalid @enderror">
+                                    <option value="">-- Aucune zone associée --</option>
+                                    @foreach($tarifZones as $zone)
+                                        <option value="{{ $zone->id }}"
+                                            {{ old('tarif_zone_id') == $zone->id ? 'selected' : '' }}>
+                                            {{ $zone->nomZone }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <div class="form-text">
+                                    <i class="fas fa-info-circle me-1" style="color: #ffd078;"></i>
+                                    Permet de lier automatiquement les tarifs d'expédition à ce bureau
+                                </div>
+                                @error('tarif_zone_id')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
+
+                            {{-- Actif --}}
+                            <div class="col-md-4 d-flex align-items-center">
+                                <div class="form-check">
+                                    <input type="checkbox" name="actif" id="actif" class="form-check-input"
+                                           value="1" {{ old('actif', '1') ? 'checked' : '' }}
+                                           style="border-color: #ffd078;">
+                                    <label class="form-check-label fw-semibold" for="actif">
+                                        Bureau actif
+                                    </label>
+                                    <div class="form-text small">
+                                        Décochez pour désactiver temporairement ce bureau
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Séparateur --}}
+                        <hr class="my-4">
+
+                        {{-- Boutons --}}
+                        <div class="d-flex justify-content-end gap-3">
+                            <a href="{{ route('directeur.bureaux.index') }}" class="btn btn-outline-secondary px-4">
+                                <i class="fas fa-times me-2"></i>Annuler
+                            </a>
+                            <button type="submit" class="btn px-4" id="submitBtn" style="background: #ffd078; color: #2c1a0a;">
+                                <i class="fas fa-save me-2"></i>Enregistrer le bureau
+                                <div class="spinner-border spinner-border-sm ms-2 d-none" role="status" id="spinner">
+                                    <span class="visually-hidden">Chargement...</span>
+                                </div>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 </div>
+
+<style>
+    .card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border-radius: 12px !important;
+    }
+
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+    }
+
+    .form-control:focus, .form-select:focus {
+        border-color: #ffd078;
+        box-shadow: 0 0 0 0.2rem rgba(255, 208, 120, 0.25);
+    }
+
+    .form-check-input:checked {
+        background-color: #ffd078;
+        border-color: #ffd078;
+    }
+
+    .form-check-input:focus {
+        border-color: #ffd078;
+        box-shadow: 0 0 0 0.2rem rgba(255, 208, 120, 0.25);
+    }
+
+    .btn-outline-secondary:hover {
+        background-color: #ffd078;
+        border-color: #ffd078;
+        color: #2c1a0a;
+    }
+
+    #submitBtn {
+        transition: all 0.3s ease;
+    }
+
+    #submitBtn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(255, 208, 120, 0.4);
+    }
+
+    @media (max-width: 768px) {
+        .container-fluid {
+            padding: 1rem !important;
+        }
+
+        .d-flex.justify-content-end {
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .d-flex.justify-content-end .btn {
+            width: 100%;
+        }
+    }
+</style>
+
+@push('scripts')
+<script>
+    // Dépendance dynamique entre région et département
+    const departementSelect = document.querySelector('select[name="departement_id"]');
+    const regionSelect = document.querySelector('select[name="region_id"]');
+
+    // Stocker les départements par région
+    const departementsByRegion = @json($departements->groupBy('region_id'));
+
+    if (regionSelect && departementSelect) {
+        regionSelect.addEventListener('change', function() {
+            const regionId = this.value;
+
+            // Vider le select des départements
+            departementSelect.innerHTML = '<option value="">-- Choisir un département --</option>';
+
+            if (regionId && departementsByRegion[regionId]) {
+                departementsByRegion[regionId].forEach(dep => {
+                    const option = document.createElement('option');
+                    option.value = dep.id;
+                    option.textContent = dep.nom;
+                    departementSelect.appendChild(option);
+                });
+                departementSelect.disabled = false;
+            } else {
+                departementSelect.disabled = true;
+            }
+        });
+
+        // Déclencher le changement si une région est pré-sélectionnée
+        if (regionSelect.value) {
+            regionSelect.dispatchEvent(new Event('change'));
+        }
+    }
+
+    // Loader lors de la soumission
+    document.getElementById('bureauForm')?.addEventListener('submit', function() {
+        const btn = document.getElementById('submitBtn');
+        const spinner = document.getElementById('spinner');
+        btn.disabled = true;
+        spinner.classList.remove('d-none');
+    });
+</script>
+@endpush
 @endsection

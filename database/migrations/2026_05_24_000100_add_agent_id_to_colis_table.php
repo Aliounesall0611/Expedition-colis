@@ -15,7 +15,7 @@ return new class extends Migration
         $table->foreignId('agent_id')
               ->nullable()
               ->after('feuille_route_id')
-              ->constrained('agents')
+              ->constrained('agent_posts')
               ->nullOnDelete();
     });
     }
@@ -26,7 +26,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('colis', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('agent_id');
+            $table->dropConstrainedForeignId('agent_post_id');
         });
     }
 };

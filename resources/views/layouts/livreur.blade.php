@@ -51,5 +51,69 @@
     <script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js" crossorigin="anonymous"></script>
     <script src="{{ asset('panel/js/datatables-simple-demo.js') }}"></script>
     @stack('scripts')
+
+    @auth
+      <script>
+    // Effet typewriter pour le nom du livreur
+    document.addEventListener('DOMContentLoaded', function() {
+        const prenom = "{{ Auth::user()->prenom ?? '' }}";
+        const nom = "{{ Auth::user()->nom ?? '' }}";
+        const livreurName = prenom && nom ? `${prenom} ${nom}` : (prenom || nom || 'Livreur');
+
+        const typingElement = document.getElementById('livreur-typing');
+
+        // Messages professionnels à afficher en boucle
+        const messages = [
+            `Bonjour, ${livreurName}`,
+            ` Prêt pour la tournée !`,
+        ];
+
+        if (typingElement) {
+            let messageIndex = 0;
+            let charIndex = 0;
+            let deleting = false;
+
+            const typingSpeed = 80;      // vitesse d'écriture
+            const deletingSpeed = 40;    // vitesse d'effacement
+            const pauseEnd = 2000;       // pause après phrase complète
+            const pauseStart = 500;      // pause avant nouvelle phrase
+
+            function type() {
+                const currentMessage = messages[messageIndex];
+
+                if (!deleting) {
+                    // Écriture progressive
+                    typingElement.textContent = currentMessage.substring(0, charIndex + 1);
+                    charIndex++;
+
+                    if (charIndex === currentMessage.length) {
+                        // Phrase terminée
+                        deleting = true;
+                        setTimeout(type, pauseEnd);
+                        return;
+                    }
+                } else {
+                    // Effacement progressif
+                    typingElement.textContent = currentMessage.substring(0, charIndex - 1);
+                    charIndex--;
+
+                    if (charIndex === 0) {
+                        // Phrase effacée, passage à la suivante
+                        deleting = false;
+                        messageIndex = (messageIndex + 1) % messages.length;
+                        setTimeout(type, pauseStart);
+                        return;
+                    }
+                }
+
+                setTimeout(type, deleting ? deletingSpeed : typingSpeed);
+            }
+
+            // Démarrer l'animation
+            type();
+        }
+    });
+</script>
+    @endauth
 </body>
 </html>

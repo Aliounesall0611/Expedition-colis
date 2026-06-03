@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Agent\AgentFeuilleRouteController;
 use App\Http\Controllers\Agent\ColisEchecController;
 use App\Http\Controllers\Agent\LivraisonAffectationController;
+use App\Http\Controllers\Agent\NotificationController;
 use App\Http\Controllers\Convoyeur\ConvoyeurFeuilleController;
 use App\Http\Controllers\Convoyeur\ProfilController as ConvoyeurProfilController;
 use App\Http\Controllers\ConvoyeurDashboardController as ControllersConvoyeurDashboardController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Directeur\ConvoyeurFeuilleRouteController;
 use App\Http\Controllers\Livreur\LivreurLivraisonController;
 use App\Http\Controllers\Livreur\LivreurProfilController;
 use App\Http\Controllers\Convoyeur\ConvoyeurDashboardController;
+use App\Http\Controllers\Directeur\IncidentController;
 
 /*
 |--------------------------------------------------------------------------
@@ -42,6 +44,15 @@ Route::get('/', function () {
 Route::get('/login',[LoginController::class,'showloginForm'])->name('login');
 Route::post('/login',[LoginController::class,'login'])->name('login.post');
 Route::get('/logout',[LoginController::class,'logout'])->name('logout');
+
+// Route de suivi public (sans authentification)
+Route::get('/suivi/{reference}', [App\Http\Controllers\PublicTrackingController::class, 'show'])
+    ->name('public.tracking.show');
+
+// Vous pouvez aussi ajouter une route pour la page d'accueil du suivi
+Route::get('/suivi', function () {
+    return view('public.tracking.search');
+})->name('public.tracking.search');
 
 
 /*
@@ -144,6 +155,16 @@ Route::middleware(['auth-home','role:DIRECTEUR','no-cache'])
         Route::delete('regles/{regle_tarif}', [RegleTarifController::class, 'destroy'])
             ->name('regles.destroy');
 
+            Route::get('/incidents', [IncidentController::class, 'index'])->name('incidents.index');
+    Route::get('/incidents/{incident}', [IncidentController::class, 'show'])->name('incidents.show');
+    Route::put('/incidents/{incident}/traiter', [IncidentController::class, 'traiter'])->name('incidents.traiter');
+    Route::put('/incidents/{incident}/resoudre', [IncidentController::class, 'resoudre'])->name('incidents.resoudre');
+    Route::get('/incidents/export', [IncidentController::class, 'export'])->name('incidents.export');
+    Route::get('/incidents/statistiques', [IncidentController::class, 'statistiques'])->name('incidents.statistiques');
+
+
+
+
         /*
          * Profil du directeur
          */
@@ -164,90 +185,119 @@ Route::middleware(['auth-home', 'role:AGENT_POSTE', 'no-cache'])
     ->name('agent.')
     ->group(function () {
 
+        // ==================== TABLEAU DE BORD & PROFIL ====================
+
         // Tableau de bord
-        Route::get('/dashboard', [AgentDashboardController::class, 'index'])
-            ->name('dashboard');
+        Route::get('/dashboard', [AgentDashboardController::class, 'index'])->name('dashboard');
 
         // Profil agent
-        Route::get('/profil', [AgentProfilController::class, 'edit'])
-            ->name('profil.edit');
-        Route::put('/profil', [AgentProfilController::class, 'update'])
-            ->name('profil.update');
+        Route::get('/profil', [AgentProfilController::class, 'edit'])->name('profil.edit');
+        Route::put('/profil', [AgentProfilController::class, 'update'])->name('profil.update');
+
+
+        // ==================== GESTION DES FEUILLES DE ROUTE / SACS ====================
 
         // Réception d'une feuille de route / sac de colis
-        Route::get('/feuilles/reception', [ReceptionFeuilleRouteController::class, 'create'])
-            ->name('feuilles.reception.form');
-        Route::post('/feuilles/reception', [ReceptionFeuilleRouteController::class, 'store'])
-            ->name('feuilles.reception.store');
+        Route::get('/feuilles/reception', [ReceptionFeuilleRouteController::class, 'create'])->name('feuilles.reception.form');
+        Route::post('/feuilles/reception', [ReceptionFeuilleRouteController::class, 'store'])->name('feuilles.reception.store');
 
-        /*
-         * ROUTES SPÉCIFIQUES COLIS — À METTRE AVANT LE RESOURCE
-         */
-
-        // Retrait au guichet
-        Route::get('colis/retrait', [ColisController::class, 'formRechercheRetrait'])
-            ->name('colis.retrait.form');
-        Route::post('colis/retrait/rechercher', [ColisController::class, 'rechercherPourRetrait'])
-            ->name('colis.retrait.rechercher');
-        Route::post('colis/{colis}/retirer', [ColisController::class, 'retirer'])
-            ->name('colis.retirer');
-
-        // AJAX pour calculer le montant
-        Route::post('colis/calcule-montant', [ColisController::class, 'calculerMontantAjax'])
-            ->name('colis.calcule-montant');
-
-        // Calcul de tarif
-        Route::get('tarif/calcul', [ColisController::class, 'formCalculTarif'])
-            ->name('tarif.calcul.form');
-        Route::post('tarif/calcul', [ColisController::class, 'calculTarifSimple'])
-            ->name('tarif.calcul');
-
-        // Tracking colis
-        Route::get('tracking', [ColisController::class, 'formTracking'])
-            ->name('tracking.form');
-        Route::post('tracking/rechercher', [ColisController::class, 'trackingRechercher'])
-            ->name('tracking.rechercher');
-
-        // Livraison à domicile
-        Route::get('colis/livraison', [ColisController::class, 'listeLivraisonsDomicile'])
-            ->name('colis.livraison.index');
-        Route::get('colis/{colis}/livraison/create', [ColisController::class, 'formPreparationLivraison'])
-            ->name('colis.livraison.create');
-        Route::post('colis/{colis}/livraison', [ColisController::class, 'storePreparationLivraison'])
-            ->name('colis.livraison.store');
-        //Liste des livraisons a affecter
-        Route::get('/livraisons/a-affecter',[LivraisonAffectationController::class,'index'])
-             ->name('livraisons.a_affecter');
-        //Formulaire d'affectation / action d'affectation
-        Route::post('/livraisons/{livraison}/affecter',[LivraisonAffectationController::class,'affecter'])
-             ->name('livraisons.affecter');
-
-        // Liste des colis en échec de livraison domicile
-        Route::get('/colis/echecs-domicile', [ColisEchecController::class, 'index'])
-            ->name('colis.echecs_domicile');
-
-        // Mettre en prêt retrait bureau
-        Route::post('/colis/{colis}/pret-retrait', [ColisEchecController::class, 'marquerPretRetrait'])
-            ->name('colis.marquer_pret_retrait');
-
-        // Marquer en retour origine
-        Route::post('/colis/{colis}/retour-origine', [ColisEchecController::class, 'marquerRetourOrigine'])
-            ->name('colis.marquer_retour_origine');
-
-        // Reprogrammer une nouvelle livraison à domicile
-        Route::post('/colis/{colis}/reprogrammer-livraison', [ColisEchecController::class, 'reprogrammerLivraisonDomicile'])
-            ->name('colis.reprogrammer_livraison');
-
-        //Préparation d'une fuille de route / sac a l'envoi(par l'agent)
+        // Préparation d'une feuille de route / sac à l'envoi
         Route::get('/feuilles/create', [AgentFeuilleRouteController::class, 'create'])->name('feuilles.create');
         Route::post('/feuilles', [AgentFeuilleRouteController::class, 'store'])->name('feuilles.store');
-        Route::get('/feuilles/mes-sacs',[AgentFeuilleRouteController::class,'index'])->name('feuilles.index');
+        Route::get('/feuilles/mes-sacs', [AgentFeuilleRouteController::class, 'index'])->name('feuilles.index');
 
-            // Ressource colis (liste + création + détails)
+
+        // ==================== GESTION DES TARIFS ====================
+
+        // Calcul de tarif
+        Route::get('/tarif/calcul', [ColisController::class, 'formCalculTarif'])->name('tarif.calcul.form');
+        Route::post('/tarif/calcul', [ColisController::class, 'calculTarifSimple'])->name('tarif.calcul');
+
+        // AJAX pour calculer le montant
+        Route::post('/colis/calcule-montant', [ColisController::class, 'calculerMontantAjax'])->name('colis.calcule-montant');
+
+
+        // ==================== TRACKING ====================
+
+        // Tracking colis
+        Route::get('/tracking', [ColisController::class, 'formTracking'])->name('tracking.form');
+        Route::post('/tracking/rechercher', [ColisController::class, 'trackingRechercher'])->name('tracking.rechercher');
+
+
+        // ==================== GESTION DES COLIS (RETRAIT, QR CODE, ETC.) ====================
+
+        // Retrait au guichet
+        Route::get('/colis/retrait', [ColisController::class, 'formRechercheRetrait'])->name('colis.retrait.form');
+        Route::post('/colis/retrait/rechercher', [ColisController::class, 'rechercherPourRetrait'])->name('colis.retrait.rechercher');
+        Route::post('/colis/{colis}/retirer', [ColisController::class, 'retirer'])->name('colis.retirer');
+
+        // QR Code
+        Route::get('/colis/{coli}/download-qrcode', [ColisController::class, 'downloadQrCode'])->name('colis.download-qrcode');
+        Route::get('/colis/{coli}/print-label', [ColisController::class, 'printLabel'])->name('colis.print-label');
+
+
+        // ==================== GESTION DES LIVRAISONS À DOMICILE ====================
+
+        // Liste des livraisons à domicile
+        Route::get('/colis/livraison', [ColisController::class, 'listeLivraisonsDomicile'])->name('colis.livraison.index');
+
+        // Préparer une livraison
+        Route::get('/colis/{colis}/livraison/create', [ColisController::class, 'formPreparationLivraison'])->name('colis.livraison.create');
+        Route::post('/colis/{colis}/livraison', [ColisController::class, 'storePreparationLivraison'])->name('colis.livraison.store');
+
+        // Affectation des livraisons aux livreurs
+        Route::get('/livraisons/a-affecter', [LivraisonAffectationController::class, 'index'])->name('livraisons.a_affecter');
+        Route::post('/livraisons/{livraison}/affecter', [LivraisonAffectationController::class, 'affecter'])->name('livraisons.affecter');
+
+
+        // ==================== GESTION DES ÉCHECS DE LIVRAISON ====================
+
+        // Liste des colis en échec de livraison domicile
+        Route::get('/colis/echecs-domicile', [ColisEchecController::class, 'index'])->name('colis.echecs_domicile');
+
+        // Actions sur les échecs
+        Route::post('/colis/{colis}/pret-retrait', [ColisEchecController::class, 'marquerPretRetrait'])->name('colis.marquer_pret_retrait');
+        Route::post('/colis/{colis}/retour-origine', [ColisEchecController::class, 'marquerRetourOrigine'])->name('colis.marquer_retour_origine');
+        Route::post('/colis/{colis}/reprogrammer-livraison', [ColisEchecController::class, 'reprogrammerLivraisonDomicile'])->name('colis.reprogrammer_livraison');
+
+
+        // ==================== GESTION DES RETOURS DE COLIS ====================
+
+        // Liste des retours
+        Route::get('/retours', [ColisEchecController::class, 'listeRetours'])->name('retours.liste');
+
+        // Retours reçus au bureau d'origine
+        Route::get('/retours/recus', [ColisEchecController::class, 'retoursRecus'])->name('retours.recus');
+
+        // Initier un retour
+        Route::get('/colis/{colis}/initier-retour', [ColisEchecController::class, 'formInitierRetour'])->name('retours.initier.form');
+        Route::post('/colis/{colis}/initier-retour', [ColisEchecController::class, 'initierRetour'])->name('retours.initier');
+
+        // Marquer un retour comme réceptionné (bureau d'origine)
+        Route::post('/colis/{colis}/retourne-origine', [ColisEchecController::class, 'marquerRetourneOrigine'])->name('retours.retourne');
+
+        // Route pour initier le retour d'un colis
+       Route::get('/colis/{colis}/initier-retour', [ColisEchecController::class, 'formInitierRetour'])->name('retours.initier.form');
+       Route::post('/colis/{colis}/initier-retour', [ColisEchecController::class, 'initierRetour'])->name('retours.initier');
+
+       Route::post('/colis/{colis}/confirmer-reception-retour', [ReceptionFeuilleRouteController::class, 'confirmerReceptionRetour'])
+    ->name('colis.confirmer-reception-retour');
+
+         // Route pour mettre tous les colis en guichet
+        Route::post('/colis/mettre-pret-retrait-masse', [ColisController::class, 'mettrePretRetraitMasse'])
+        ->name('colis.mettre-pret-retrait-masse');
+
+        // Notifications
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-read');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
+
+
+        // ==================== RESSOURCE COLIS ====================
+        // (gère index, create, store, show, edit, update, destroy)
         Route::resource('colis', ColisController::class);
     });
 
-Route::middleware(['auth-home','role:CONVOYEUR','no-cache'])
+    Route::middleware(['auth-home','role:CONVOYEUR','no-cache'])
     ->prefix('convoyeur')
     ->name('convoyeur.')
     ->group(function () {
@@ -270,6 +320,9 @@ Route::middleware(['auth-home','role:CONVOYEUR','no-cache'])
     //Valider
     Route::post('/feuilles/{feuille}/terminer',[ConvoyeurFeuilleController::class,'terminer'])
         ->name('feuilles.terminer');
+    //Signaler un incident
+    Route::post('/feuilles/{feuille}/signaler-incident', [ConvoyeurFeuilleController::class, 'signalerIncident'])
+    ->name('feuilles.signaler-incident');
 
         /*
          * Profil du convoyeur

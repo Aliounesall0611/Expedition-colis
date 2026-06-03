@@ -12,6 +12,8 @@ use App\Models\livraison_domicile;
 use App\Models\livreur;
 use App\Models\vehicule;
 use App\Models\paiement;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use Illuminate\Support\Facades\Response;
 
 
 class ColisController extends Controller
@@ -44,7 +46,11 @@ class ColisController extends Controller
         ]);
     }
 
-    public function index(){
+    /**
+     * Liste des colis pour le bureau de l'agent
+     */
+    public function index(Request $request)
+    {
         $user = Auth::user();
         $agentPost = $user->agentPost;
         $bureau = $agentPost?->bureau;
@@ -56,9 +62,21 @@ class ColisController extends Controller
             ]);
         }
 
-        $colis = coli::where('bureau_origine_id', $bureau->id)
-            ->latest()
-            ->paginate(10);
+        $query = coli::where('bureau_origine_id', $bureau->id);
+
+        // Filtre pour les colis à retourner
+        if ($request->filter === 'a_retourner') {
+            $query->where('statuCourant', 'PRET_RETRAIT_BUREAU')
+                ->where('datelimite', '<', now());
+        }
+
+        // Filtre pour délai proche
+        if ($request->filter === 'delai_proche') {
+            $query->where('statuCourant', 'PRET_RETRAIT_BUREAU')
+                ->whereBetween('datelimite', [now(), now()->addDays(2)]);
+        }
+
+        $colis = $query->latest()->paginate(10);
 
         return view('agent.colis.index', [
             'colis'     => $colis,
@@ -67,122 +85,144 @@ class ColisController extends Controller
         ]);
     }
 
+
     /**
      * Enregistre un nouveau colis en base
      */
     public function store(Request $request)
     {
         $user = Auth::user();
-        $agentPost     = $user->agentPost;
+        $agentPost = $user->agentPost;
         $bureauOrigine = $agentPost?->bureau;
 
-        if (! $bureauOrigine) {
+        if (!$bureauOrigine) {
             return redirect()
                 ->route('agent.colis.create')
                 ->with('error', 'Aucun bureau n\'est associé à votre compte agent.');
         }
 
-        //Validation des données
         $data = $request->validate([
-            'contenu'                => ['required', 'string', 'max:255'],
-            'poids'                  => ['required', 'numeric', 'min:0.01'],
-            'natureColis'            => ['required', 'in:COLIS,COURIER'],
-            'modeRetrait'            => ['required', 'in:BUREAU,DOMICILE'],
-            'modePaiement'           => ['required', 'in:A_LENVOI,RECEPTION'],
-            'bureau_destinataire_id' => ['required', 'exists:bureaux,id'],
-            'destinataire_nom' => ['required','string','max:255'],
-            'destinataire_prenom' => ['required','string','max:255'],
-            'destinataire_telephone' => ['required','string','max:50'],
+            'contenu'                 => ['required', 'string', 'max:255'],
+            'poids'                   => ['required', 'numeric', 'min:0.01'],
+            'natureColis'             => ['required', 'in:COLIS,COURIER'],
+            'modeRetrait'             => ['required', 'in:BUREAU,DOMICILE'],
+            'modePaiement'            => ['required', 'in:A_LENVOI,RECEPTION'],
+            'bureau_destinataire_id'  => ['required', 'exists:bureaux,id'],
+            'destinataire_nom'        => ['required', 'string', 'max:255'],
+            'destinataire_prenom'     => ['required', 'string', 'max:255'],
+            'destinataire_telephone'  => ['required', 'string', 'max:50'],
+            'expediteur_nom'          => ['required', 'string', 'max:255'],
+            'expediteur_prenom'       => ['required', 'string', 'max:255'],
+            'expediteur_telephone'    => ['required', 'string', 'max:50'],
+            'destinataire_type_piece' => ['nullable', 'string', 'max:100'],
+            'destinataire_num_piece'  => ['nullable', 'string', 'max:100'],
+            'montant'                 => ['required', 'numeric', 'min:0'],
         ]);
 
-        // Bureau destinataire
         $bureauDest = Bureau::findOrFail($data['bureau_destinataire_id']);
 
-        //Calcul du montant via les zones + regle_tarifs
-        try {
-            $montant = $this->calculerPrix(
-                $bureauOrigine,
-                $bureauDest,
-                $data['poids'],
-                $data['natureColis']
-            );
-        } catch (\RuntimeException $e) {
-            // Si aucun tarif trouvé, on renvoie l’agent sur le formulaire avec un message clair
-            return back()
-                ->withInput()
-                ->with('error', $e->getMessage());
-        }
+        $montant = $this->calculerPrix(
+            $bureauOrigine,
+            $bureauDest,
+            $data['poids'],
+            $data['natureColis']
+        );
 
-        //Si l'agent clique sur "Calculer" seulement
-         if ($request->has('action') && $request->input('action') === 'calculer') {
-        // On renvoie le formulaire avec les valeurs + le montant rempli
-        return back()
-            ->withInput(array_merge($data, ['montant' => $montant]))
-            ->with('info', "Montant calculé : {$montant} F CFA");
-        }
-
-        //Maintenent que l'agent a cliquer sur calculer, on commence a creer le colis
-
-        //Génération d’une référence unique
         $reference = $this->genererReference($bureauOrigine);
 
-        //Création du colis
         $colis = coli::create([
-            'reference'              => $reference,
-            'contenu'                => $data['contenu'],
-            'poids'                  => $data['poids'],
-            'natureColis'            => $data['natureColis'],
-            'statuCourant'           => 'ENREGISTRE',
-            'modeRetrait'            => $data['modeRetrait'],
-            'dateCreation'           => Carbon::now()->toDateString(),
-            'dateArriveDest'         => Carbon::now()->toDateString(),
-            'datelimite'             => Carbon::now()->addDays(7)->toDateString(),
-            'modePaiement'           => $data['modePaiement'],
-            'statuPaiement'          => 'NON_PAYE',
-            'montant'                => $montant,
-            'bureau_origine_id'      => $bureauOrigine->id,
-            'bureau_destinataire_id' => $bureauDest->id,
-            'feuille_route_id'       => null, // sera associé plus tard par le convoyeur
-            'destinataire_nom' => $data['destinataire_nom'],
-            'destinataire_prenom' => $data['destinataire_prenom'],
-            'destinataire_telephone' => $data['destinataire_telephone'],
-            'agent_post_id' => $agentPost->id,
+            'reference'               => $reference,
+            'contenu'                 => $data['contenu'],
+            'poids'                   => $data['poids'],
+            'natureColis'             => $data['natureColis'],
+            'statuCourant'            => 'ENREGISTRE',
+            'modeRetrait'             => $data['modeRetrait'],
+            'dateCreation'            => Carbon::now()->toDateString(),
+            'dateArriveDest'          => Carbon::now()->toDateString(),
+            'datelimite'              => Carbon::now()->addMinutes(1)->toDateString(),
+            'modePaiement'            => $data['modePaiement'],
+            'statuPaiement'           => 'NON_PAYE',
+            'montant'                 => $montant,
+            'bureau_origine_id'       => $bureauOrigine->id,
+            'bureau_destinataire_id'  => $bureauDest->id,
+            'feuille_route_id'        => null,
+            'destinataire_nom'        => $data['destinataire_nom'],
+            'destinataire_prenom'     => $data['destinataire_prenom'],
+            'destinataire_telephone'  => $data['destinataire_telephone'],
+            'destinataire_type_piece' => $data['destinataire_type_piece'] ?? null,
+            'destinataire_num_piece'  => $data['destinataire_num_piece'] ?? null,
+            'expediteur_nom'          => $data['expediteur_nom'],
+            'expediteur_prenom'       => $data['expediteur_prenom'],
+            'expediteur_telephone'    => $data['expediteur_telephone'],
+            'agent_post_id'           => $agentPost->id,
         ]);
 
-        //Creation du paiement si mode "A_LENVOI"
-        if($colis->modePaiement === 'A_LENVOI'){
+        if ($colis->modePaiement === 'A_LENVOI') {
             paiement::create([
-                'coli_id'=>$colis->id,
-                'agent_post_id'=>$agentPost->id,
-                'livreur_id'=>null, // sera associé plus tard par le convoyeur
-                'montant'=>$colis->montant,
-                'moyenPaiement'=>'LIQUIDE',
-                'typePaiement'=>'A_LENVOI',
-                'datePaiement'=>now()->toDateString(),
+                'coli_id'       => $colis->id,
+                'agent_post_id' => $agentPost->id,
+                'livreur_id'    => null,
+                'montant'       => $colis->montant,
+                'moyenPaiement' => 'LIQUIDE',
+                'typePaiement'  => 'A_LENVOI',
+                'datePaiement'  => now()->toDateString(),
             ]);
 
-            //le colis est alors paye
-            $colis->update([
-                'statuPaiement'=>'PAYE',
-            ]);
+            $colis->update(['statuPaiement' => 'PAYE']);
         }
 
-        //Redirection avec message
         return redirect()
-            ->route('agent.colis.show',$colis)
-            ->with(
-                'success',
-                "Colis créé avec la référence : {$colis->reference}. Montant à payer : {$colis->montant} F CFA"
-            );
+            ->route('agent.colis.show', $colis)
+            ->with('success', "Colis créé avec la référence : {$colis->reference}. Montant à payer : {$colis->montant} F CFA");
     }
 
     /**
-     * Affichage du détail d'un colis
+     * Affichage du détail d'un colis avec QR code
      */
-    public function show(coli $coli){
-        return view('agent.colis.show',compact('coli'));
+    public function show(coli $coli)
+    {
+        $trackingUrl = route('agent.tracking.rechercher', ['reference' => $coli->reference]);
+        $qrCodeUrl = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" . urlencode($trackingUrl);
+
+        return view('agent.colis.show', compact('coli', 'qrCodeUrl'));
     }
 
+    /**
+     * Télécharger le QR code du colis
+     */
+    public function downloadQrCode(coli $coli)
+    {
+        $trackingUrl = route('agent.tracking.rechercher', ['reference' => $coli->reference]);
+
+        try {
+            $qrCode = QrCode::format('png')->size(300)->generate($trackingUrl);
+            return Response::make($qrCode, 200, [
+                'Content-Type' => 'image/png',
+                'Content-Disposition' => 'attachment; filename="qrcode-' . $coli->reference . '.png"'
+            ]);
+        } catch (\Exception $e) {
+            return back()->with('error', 'Impossible de générer le QR code: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Imprimer l'étiquette du colis avec QR code
+     */
+    public function printLabel(coli $coli)
+    {
+        $trackingUrl = route('agent.tracking.rechercher', ['reference' => $coli->reference]);
+
+        try {
+            $qrCode = base64_encode(QrCode::format('png')->size(150)->generate($trackingUrl));
+        } catch (\Exception $e) {
+            $qrCode = null;
+        }
+
+        return view('agent.colis.print-label', compact('coli', 'qrCode'));
+    }
+   /**
+     * Calcul du montant via AJAX
+     */
     public function calculerMontantAjax(Request $request)
     {
         $user = Auth::user();
@@ -193,7 +233,7 @@ class ColisController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => "Aucun bureau n'est associé à votre compte agent.",
-            ], 400);
+            ], 422);
         }
 
         $data = $request->validate([
@@ -225,312 +265,302 @@ class ColisController extends Controller
     }
 
     /**
-     * Retrait d'un colis au bureau de poste
+     * Formulaire de recherche pour retrait au bureau
      */
-    public function formRechercheRetrait(){
-
-    return view('agent.colis.retrait-recherche');
+    public function formRechercheRetrait()
+    {
+        return view('agent.colis.retrait-recherche');
     }
 
-
-    public function rechercherPourRetrait(Request $request){
-
-    $data = $request->validate([
-        'reference' => ['required', 'string'],
-    ]);
-
-    $user      = Auth::user();
-    $agentPost = $user->agentPost;
-    $bureau    = $agentPost?->bureau;
-
-    if (! $bureau) {
-        return back()->with('error', "Aucun bureau n'est associé à votre compte agent.");
-    }
-
-    $colis = coli::where('reference', $data['reference'])
-        ->where('bureau_destinataire_id', $bureau->id)
-        ->first();
-
-    if (! $colis) {
-        return back()
-            ->withInput()
-            ->with('error', "Aucun colis trouvé avec cette référence pour votre bureau.");
-    }
-
-    // Option : vérifier qu’il est bien arrivé et pas déjà retiré
- /*   if ($colis->statuCourant !== 'ARRIVE_AU_BUREAU_DEST') {
-        return back()
-            ->withInput()
-            ->with('error', "Ce colis n'est pas encore arrivé au bureau destinataire.");
-    }*/
-            if (! in_array($colis->statuCourant, ['ARRIVE_AU_BUREAU_DEST', 'PRET_RETRAIT_BUREAU'])) {
-    return back()
-        ->withInput()
-        ->with('error', "Ce colis n'est pas encore disponible au guichet de votre bureau.");
-            }
-
-    return view('agent.colis.retrait-detail', [
-        'colis' => $colis,
-    ]);
-}
-
-//Pour le retrait des colis au bureau
-public function retirer(Request $request, coli $colis)
-{
-    $user      = Auth::user();
-    $agentPost = $user->agentPost;
-    $bureau    = $agentPost?->bureau;
-
-    if (! $bureau || $colis->bureau_destinataire_id !== $bureau->id) {
-        return back()->with('error', "Vous ne pouvez pas retirer un colis d'un autre bureau.");
-    }
-
-    if ($colis->statuCourant === 'LIVRE_BUREAU') {
-        return back()->with('error', "Ce colis est déjà marqué comme retiré.");
-    }
-
-    // Si paiement à la réception et pas encore payé, tu peux ajouter un contrôle ici
-    if ($colis->modePaiement === 'RECEPTION' && $colis->statuPaiement === 'NON_PAYE') {
-        paiement::create([
-            'coli_id'       => $colis->id,
-            'agent_post_id' => $agentPost->id,
-            'livreur_id'    => null,
-            'montant'       => $colis->montant,
-            'moyenPaiement' => 'LIQUIDE',         // à adapter si tu ajoutes un choix
-            'typePaiement'  => 'A_LA_LIVRAISON',  // ou 'RECEPTION' si tu préfères
-            'datePaiement'  => now()->toDateString(),
+ /**
+     * Rechercher un colis pour retrait
+     */
+    public function rechercherPourRetrait(Request $request)
+    {
+        $data = $request->validate([
+            'reference' => ['required', 'string'],
+            'destinataire_num_piece' => ['required', 'string', 'max:100'],
         ]);
 
-        $colis->statuPaiement = 'PAYE';
+        $user = Auth::user();
+        $agentPost = $user->agentPost;
+        $bureau = $agentPost?->bureau;
+
+        if (!$bureau) {
+            return back()->with('error', "Aucun bureau n'est associé à votre compte agent.");
+        }
+
+        $colis = coli::where('reference', $data['reference'])
+            ->where('bureau_destinataire_id', $bureau->id)
+            ->first();
+
+        if (!$colis) {
+            return back()->withInput()->with('error', "Aucun colis trouvé avec cette référence pour votre bureau.");
+        }
+
+        if (!in_array($colis->statuCourant, ['ARRIVE_AU_BUREAU_DEST', 'PRET_RETRAIT_BUREAU'])) {
+            return back()->withInput()->with('error', "Ce colis n'est pas encore disponible au guichet de votre bureau.");
+        }
+
+        if (empty($colis->destinataire_num_piece)) {
+            return back()->withInput()->with('error', "Aucun numéro de pièce n'est enregistré pour ce colis.");
+        }
+
+        if ($colis->destinataire_num_piece !== $data['destinataire_num_piece']) {
+            return back()->withInput()->with('error', "Le numéro de pièce présenté ne correspond pas au destinataire.");
+        }
+
+        return view('agent.colis.retrait-detail', compact('colis'));
     }
 
-    $colis->statuCourant = 'LIVRE_BUREAU';
-    $colis->dateRetrait  = now()->toDateString(); // si tu ajoutes ce champ
-    $colis->save();
+/**
+     * Confirmer le retrait d'un colis au bureau
+     */
+    public function retirer(Request $request, coli $colis)
+    {
+        $user = Auth::user();
+        $agentPost = $user->agentPost;
+        $bureau = $agentPost?->bureau;
 
-    // Option : ajouter une ligne dans historiques
-    // $colis->historiques()->create([...]);
+        if (!$bureau || $colis->bureau_destinataire_id !== $bureau->id) {
+            return back()->with('error', "Vous ne pouvez pas retirer un colis d'un autre bureau.");
+        }
 
-    return redirect()
-        ->route('agent.colis.show', $colis)
-        ->with('success', "Le colis {$colis->reference} a été remis au destinataire.");
+        if ($colis->statuCourant === 'LIVRE_BUREAU') {
+            return back()->with('error', "Ce colis est déjà marqué comme retiré.");
+        }
+
+        if ($colis->modePaiement === 'RECEPTION' && $colis->statuPaiement === 'NON_PAYE') {
+            paiement::create([
+                'coli_id'       => $colis->id,
+                'agent_post_id' => $agentPost->id,
+                'livreur_id'    => null,
+                'montant'       => $colis->montant,
+                'moyenPaiement' => 'LIQUIDE',
+                'typePaiement'  => 'A_LA_LIVRAISON',
+                'datePaiement'  => now()->toDateString(),
+            ]);
+            $colis->statuPaiement = 'PAYE';
+        }
+
+        $colis->statuCourant = 'LIVRE_BUREAU';
+        $colis->dateRetrait = now()->toDateString();
+        $colis->save();
+
+        return redirect()
+            ->route('agent.colis.show', $colis)
+            ->with('success', "Le colis {$colis->reference} a été remis au destinataire.");
     }
-
-    //Calcul du prix du colis sans meme creer un colis
-    public function formCalculTarif()
-{
-    $user      = Auth::user();
-    $agentPost = $user->agentPost;
-    $bureau    = $agentPost?->bureau;
-
-    if (! $bureau) {
-        return view('agent.tarif.calcul', [
-            'hasBureau'      => false,
-            'bureauOrigine'  => null,
-            'bureaux'        => collect(),
-            'montant'        => null,
-        ]);
-    }
-
-    // Tous les bureaux pour permettre de choisir la destination
-    $bureaux = Bureau::orderBy('nom')->get();
-
-    return view('agent.tarif.calcul', [
-        'hasBureau'      => true,
-        'bureauOrigine'  => $bureau,
-        'bureaux'        => $bureaux,
-        'montant'        => null,
-    ]);
-}
-
-public function calculTarifSimple(Request $request)
-{
-    $user      = Auth::user();
-    $agentPost = $user->agentPost;
-    $bureauOri = $agentPost?->bureau;
-
-    if (! $bureauOri) {
-        return back()->with('error', "Aucun bureau n'est associé à votre compte agent.");
-    }
-
-    $data = $request->validate([
-        'poids'                  => ['required', 'numeric', 'min:0.01'],
-        'natureColis'            => ['required', 'in:COLIS,COURIER'],
-        'bureau_destinataire_id' => ['required', 'exists:bureaux,id'],
-    ]);
-
-    $bureauDest = Bureau::findOrFail($data['bureau_destinataire_id']);
-
-    try {
-        $montant = $this->calculerPrix(
-            $bureauOri,
-            $bureauDest,
-            $data['poids'],
-            $data['natureColis']
-        );
-    } catch (\RuntimeException $e) {
-        return back()
-            ->withInput()
-            ->with('error', $e->getMessage());
-    }
-
-    // On recharge la même vue avec le montant affiché
-    $bureaux = Bureau::orderBy('nom')->get();
-
-    return view('agent.tarif.calcul', [
-        'hasBureau'      => true,
-        'bureauOrigine'  => $bureauOri,
-        'bureaux'        => $bureaux,
-        'montant'        => $montant,
-        'inputs'         => $data,
-    ]);
-}
-
-//Tracking colis
-public function formTracking()
-{
-    return view('agent.tracking.form');
-}
-
-public function trackingRechercher(Request $request)
-{
-    $data = $request->validate([
-        'reference' => ['required', 'string'],
-    ]);
-
-    $colis = coli::with(['bureauOrigine', 'bureauDestinataire', 'expediteur'])
-        ->where('reference', $data['reference'])
-        ->first();
-
-    if (! $colis) {
-        return back()
-            ->withInput()
-            ->with('error', "Aucun colis trouvé avec cette référence.");
-    }
-
-    return view('agent.tracking.resultat', [
-        'colis' => $colis,
-    ]);
-}
 
     /**
-     * Preparation de livraison
+     * Formulaire de calcul de tarif
+     */
+    public function formCalculTarif()
+    {
+        $user = Auth::user();
+        $agentPost = $user->agentPost;
+        $bureau = $agentPost?->bureau;
+
+        if (!$bureau) {
+            return view('agent.tarif.calcul', [
+                'hasBureau'     => false,
+                'bureauOrigine' => null,
+                'bureaux'       => collect(),
+                'montant'       => null,
+            ]);
+        }
+
+        $bureaux = Bureau::orderBy('nom')->get();
+
+        return view('agent.tarif.calcul', [
+            'hasBureau'     => true,
+            'bureauOrigine' => $bureau,
+            'bureaux'       => $bureaux,
+            'montant'       => null,
+        ]);
+    }
+
+/**
+     * Calculer un tarif simple
+     */
+    public function calculTarifSimple(Request $request)
+    {
+        $user = Auth::user();
+        $agentPost = $user->agentPost;
+        $bureauOri = $agentPost?->bureau;
+
+        if (!$bureauOri) {
+            return back()->with('error', "Aucun bureau n'est associé à votre compte agent.");
+        }
+
+        $data = $request->validate([
+            'poids'                  => ['required', 'numeric', 'min:0.01'],
+            'natureColis'            => ['required', 'in:COLIS,COURIER'],
+            'bureau_destinataire_id' => ['required', 'exists:bureaux,id'],
+        ]);
+
+        $bureauDest = Bureau::findOrFail($data['bureau_destinataire_id']);
+
+        try {
+            $montant = $this->calculerPrix(
+                $bureauOri,
+                $bureauDest,
+                $data['poids'],
+                $data['natureColis']
+            );
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        $bureaux = Bureau::orderBy('nom')->get();
+
+        return view('agent.tarif.calcul', [
+            'hasBureau'     => true,
+            'bureauOrigine' => $bureauOri,
+            'bureaux'       => $bureaux,
+            'montant'       => $montant,
+            'inputs'        => $data,
+        ]);
+    }
+
+/**
+     * Formulaire de tracking
+     */
+    public function formTracking()
+    {
+        return view('agent.tracking.form');
+    }
+ /**
+     * Rechercher un colis pour tracking
+     */
+    public function trackingRechercher(Request $request)
+    {
+        $data = $request->validate([
+            'reference' => ['required', 'string'],
+        ]);
+
+        $colis = coli::with(['bureauOrigine', 'bureauDestinataire'])
+            ->where('reference', $data['reference'])
+            ->first();
+
+        if (!$colis) {
+            return back()->withInput()->with('error', "Aucun colis trouvé avec cette référence.");
+        }
+
+        return view('agent.tracking.resultat', compact('colis'));
+    }
+
+    /**
+     * Liste des livraisons à domicile
      */
     public function listeLivraisonsDomicile()
-{
-    $user      = Auth::user();
-    $agentPost = $user->agentPost;
-    $bureau    = $agentPost?->bureau;
+    {
+        $user = Auth::user();
+        $agentPost = $user->agentPost;
+        $bureau = $agentPost?->bureau;
 
-    if (! $bureau) {
+        if (!$bureau) {
+            return view('agent.livraison.index', [
+                'colis'     => collect(),
+                'hasBureau' => false,
+            ]);
+        }
+
+        $colis = coli::where('bureau_destinataire_id', $bureau->id)
+            ->where('modeRetrait', 'DOMICILE')
+            ->whereIn('statuCourant', ['ARRIVE_AU_BUREAU_DEST', 'EN_ATTENTE_LIVRAISON_DOM'])
+            ->latest()
+            ->get();
+
         return view('agent.livraison.index', [
-            'colis'     => collect(),
-            'hasBureau' => false,
+            'colis'     => $colis,
+            'hasBureau' => true,
+            'bureau'    => $bureau,
         ]);
     }
 
-    $colis = coli::where('bureau_destinataire_id', $bureau->id)
-        ->where('modeRetrait', 'DOMICILE')
-        ->whereIn('statuCourant', ['ARRIVE_AU_BUREAU_DEST','EN_ATTENTE_LIVRAISON_DOM'])
-        ->latest()
-        ->get();
+/**
+     * Formulaire de préparation de livraison
+     */
+    public function formPreparationLivraison(coli $colis)
+    {
+        $user = Auth::user();
+        $agentPost = $user->agentPost;
+        $bureau = $agentPost?->bureau;
 
-    return view('agent.livraison.index', [
-        'colis'     => $colis,
-        'hasBureau' => true,
-        'bureau'    => $bureau,
-    ]);
-}
+        if (!$bureau || $colis->bureau_destinataire_id !== $bureau->id) {
+            return back()->with('error', "Vous ne pouvez pas préparer la livraison de ce colis.");
+        }
 
-    public function formPreparationLivraison(coli $colis){
-    $user      = Auth::user();
-    $agentPost = $user->agentPost;
-    $bureau    = $agentPost?->bureau;
+        if ($colis->modeRetrait !== 'DOMICILE') {
+            return back()->with('error', "Ce colis n'est pas prévu pour une livraison à domicile.");
+        }
 
-    // Sécurité : ne préparer que pour le bureau destinataire
-    if (! $bureau || $colis->bureau_destinataire_id !== $bureau->id) {
-        return back()->with('error', "Vous ne pouvez pas préparer la livraison de ce colis.");
+        $livreurs = livreur::with('user')->orderBy('id')->get();
+        $vehicules = vehicule::where('actif', true)->orderBy('immatriculation')->get();
+
+        return view('agent.livraison.create', compact('colis', 'livreurs', 'vehicules'));
     }
 
-    if ($colis->modeRetrait !== 'DOMICILE') {
-        return back()->with('error', "Ce colis n'est pas prévu pour une livraison à domicile.");
+ /**
+     * Enregistrer une préparation de livraison
+     */
+    public function storePreparationLivraison(Request $request, coli $colis)
+    {
+        $user = Auth::user();
+        $agentPost = $user->agentPost;
+        $bureau = $agentPost?->bureau;
+
+        if (!$bureau || $colis->bureau_destinataire_id !== $bureau->id) {
+            return back()->with('error', "Vous ne pouvez pas préparer la livraison de ce colis.");
+        }
+
+        if ($colis->modeRetrait !== 'DOMICILE') {
+            return back()->with('error', "Ce colis n'est pas prévu pour une livraison à domicile.");
+        }
+
+        $data = $request->validate([
+            'adresse'         => ['required', 'string', 'max:255'],
+            'repere'          => ['nullable', 'string', 'max:255'],
+            'telephoneClient' => ['required', 'string', 'max:50'],
+            'numId'           => ['required', 'string', 'max:100'],
+            'date'            => ['required', 'date'],
+            'livreur_id'      => ['required', 'exists:livreurs,id'],
+            'vehicule_id'     => ['required', 'exists:vehicules,id'],
+        ]);
+
+        livraison_domicile::create([
+            'adresse'         => $data['adresse'],
+            'repere'          => $data['repere'] ?? '',
+            'etat'            => 'ASSIGNEE',
+            'motifEchec'      => '',
+            'telephoneClient' => $data['telephoneClient'],
+            'numId'           => $data['numId'],
+            'date'            => $data['date'],
+            'livreur_id'      => $data['livreur_id'],
+            'coli_id'         => $colis->id,
+            'vehicule_id'     => $data['vehicule_id'],
+        ]);
+
+        $colis->statuCourant = 'EN_LIVRAISON_DOM';
+        $colis->save();
+
+        return redirect()
+            ->route('agent.colis.show', $colis)
+            ->with('success', "La livraison à domicile a été préparée pour le colis {$colis->reference}.");
     }
 
-    // Tu peux aussi vérifier le statut (ARRIVE_BUREAU_DEST, etc.)
-
-    // Récupérer les livreurs et véhicules possibles
-    $livreurs = livreur::with('user')->orderBy('id')->get();
-    $vehicules = vehicule::where('actif',true)->orderBy('immatriculation')->get();
-
-    return view('agent.livraison.create', [
-        'colis'     => $colis,
-        'livreurs'  => $livreurs,
-        'vehicules' => $vehicules,
-    ]);
-}
-
-public function storePreparationLivraison(Request $request, coli $colis)
-{
-    $user      = Auth::user();
-    $agentPost = $user->agentPost;
-    $bureau    = $agentPost?->bureau;
-
-    if (! $bureau || $colis->bureau_destinataire_id !== $bureau->id) {
-        return back()->with('error', "Vous ne pouvez pas préparer la livraison de ce colis.");
-    }
-
-    if ($colis->modeRetrait !== 'DOMICILE') {
-        return back()->with('error', "Ce colis n'est pas prévu pour une livraison à domicile.");
-    }
-
-    $data = $request->validate([
-        'adresse'         => ['required', 'string', 'max:255'],
-        'repere'          => ['nullable', 'string', 'max:255'],
-        'telephoneClient' => ['required', 'string', 'max:50'],
-        'numId'           => ['required', 'integer'],
-        'date'            => ['required', 'date'],
-        'livreur_id'      => ['required', 'exists:livreurs,id'],
-        'vehicule_id'     => ['required', 'exists:vehicules,id'],
-    ]);
-
-    // Création de la livraison à domicile
-    $livraison = livraison_domicile::create([
-        'adresse'         => $data['adresse'],
-        'repere'          => $data['repere'] ?? '',
-        'etat'            => 'ASSIGNEE', // ou 'EN_ATTENTE_AFFECTATION' si tu affectes plus tard
-        'motifEchec'      => '',
-        'telephoneClient' => $data['telephoneClient'],
-        'numId'           => $data['numId'],
-        'date'            => $data['date'],
-        'livreur_id'      => $data['livreur_id'],
-        'coli_id'         => $colis->id,
-        'vehicule_id'     => $data['vehicule_id'],
-    ]);
-
-    // Mettre à jour le statut du colis
-    $colis->statuCourant = 'EN_LIVRAISON_DOM';
-    $colis->save();
-
-    // TODO : ajouter une entrée dans historiqueStatu si besoin
-
-    return redirect()
-        ->route('agent.colis.show', $colis)
-        ->with('success', "La livraison à domicile a été préparée pour le colis {$colis->reference}.");
-}
-
-    /**
-     * Calcule le prix d'un colis en fonction des zones tarifaires
+   /**
+     * Calcule le prix d'un colis
      */
     private function calculerPrix(Bureau $origine, Bureau $dest, float $poids, string $natureColis): float
     {
-        // On utilise la zone du bureau destinataire
         $zone = $dest->tarifZone;
 
         if (!$zone) {
             throw new \RuntimeException("Aucune zone tarifaire n'est définie pour le bureau destinataire ({$dest->nom}).");
         }
 
-        // Chercher la règle dont le poids est dans [poidsMin, poidsMax]
         $regle = $zone->regles()
             ->where('poidsMin', '<=', $poids)
             ->where('poidsMax', '>=', $poids)
@@ -541,15 +571,9 @@ public function storePreparationLivraison(Request $request, coli $colis)
         }
 
         $prixBase = (float)$regle->prix;
-        $coefNature = 1.0;
+        $coefNature = ($natureColis === 'COURIER') ? 1.25 : 1.0;
 
-        // Si c'est un COURIER, on applique une majoration de 20%
-        if ($natureColis === 'COURIER') {
-            $coefNature = 1.25;
-        }
-
-        $montant = $prixBase * $coefNature;
-        return round($montant, 2);
+        return round($prixBase * $coefNature, 2);
     }
 
     /**
@@ -557,18 +581,16 @@ public function storePreparationLivraison(Request $request, coli $colis)
      * Format: YNM-<codeInterneDuBureau>-<numéroSéquentiel>
      * Exemple: YNM-DK-001-0001
      */
+   /**
+     * Génère une référence unique pour un colis
+     */
     private function genererReference(Bureau $bureau): string
     {
         $codeBureau = $bureau->codeInterne ?? 'XXX';
-
-        // Compter les colis existants pour ce bureau aujourd'hui
-        $aujourdhui = Carbon::today()->toDateString();
-        $count = coli::where('bureau_origine_id', $bureau->id)
-            ->count();
-
+        $count = coli::where('bureau_origine_id', $bureau->id)->count();
         $numero = str_pad($count + 1, 4, '0', STR_PAD_LEFT);
 
-        return "YNM-{$codeBureau}"."-{$numero}";
+        return "YNM-{$codeBureau}-{$numero}";
     }
 
     /**
@@ -592,35 +614,33 @@ public function storePreparationLivraison(Request $request, coli $colis)
     }
 
     /**
-     * Fonction Edit pour la modification d'un colis (si besoin)
+     * Formulaire de modification d'un colis
      */
-    public function edit(coli $coli){
-        //Seulement les colis qui ont un statut ENREGISTRE qui peuvent etre modifier
-        if($coli->statuCourant !== 'ENREGISTRE'){
+    public function edit(coli $coli)
+    {
+        if ($coli->statuCourant !== 'ENREGISTRE') {
             abort(403, "Vous ne pouvez pas modifier un colis qui n'est pas à l'état ENREGISTRE.");
         }
 
-        //Verification que le colis appartient bien au bureau de l'agent
         $bureauId = Auth::user()->agentPost?->bureau_id;
         if ($coli->bureau_origine_id !== $bureauId) {
             abort(403, "Vous ne pouvez pas modifier un colis qui n'appartient pas à votre bureau.");
         }
 
-        //Charger les bureaux possibles comme destinataires
         $bureaux = Bureau::orderBy('nom')->get();
 
-        //retourner la vue de modification
-        return view('agent.colis.edit',compact('coli', 'bureaux'));
+        return view('agent.colis.edit', compact('coli', 'bureaux'));
     }
 
-    //La fonction de mise a jour
-    public function update(Request $request, coli $coli){
-        //Verification que le colis est toujours modifiable
+    /**
+     * Mettre à jour un colis
+     */
+    public function update(Request $request, coli $coli)
+    {
         if ($coli->statuCourant !== 'ENREGISTRE') {
             abort(403, 'Ce colis ne peut plus être modifié.');
         }
 
-        //Verification que le colis appartient bien au bureau de l'agent
         $bureauId = Auth::user()->agentPost?->bureau_id;
         if ($coli->bureau_origine_id !== $bureauId) {
             abort(403, 'Vous ne pouvez modifier que les colis de votre bureau.');
@@ -647,15 +667,15 @@ public function storePreparationLivraison(Request $request, coli $colis)
             ->with('success', 'Colis modifié avec succès.');
     }
 
-    //Fonction de suppression
+   /**
+     * Supprimer un colis
+     */
     public function destroy(coli $coli)
     {
-        //Verification que le colis est toujours supprimable
         if ($coli->statuCourant !== 'ENREGISTRE') {
             abort(403, 'Ce colis ne peut plus être supprimé.');
         }
 
-        //Verification que le colis appartient bien au bureau de l'agent
         $bureauId = Auth::user()->agentPost?->bureau_id;
         if ($coli->bureau_origine_id !== $bureauId) {
             abort(403, 'Vous ne pouvez supprimer que les colis de votre bureau.');
@@ -667,4 +687,24 @@ public function storePreparationLivraison(Request $request, coli $colis)
             ->route('agent.colis.index')
             ->with('success', 'Colis supprimé avec succès.');
     }
+
+    /**
+     * Marquer un colis comme prêt pour retrait au bureau
+     */
+    public function mettrePretRetraitMasse(Request $request)
+{
+    $user = Auth::user();
+    $agentPost = $user->agentPost;
+    $bureau = $agentPost?->bureau;
+
+    $count = coli::where('bureau_destinataire_id', $bureau->id)
+        ->where('statuCourant', 'ARRIVE_AU_BUREAU_DEST')
+        ->update([
+            'statuCourant' => 'PRET_RETRAIT_BUREAU',
+            'datelimite' => Carbon::now()->addMinutes(1)->toDateString(),
+        ]);
+
+    return back()->with('success', "$count colis mis à disposition au guichet.");
+}
+
 }

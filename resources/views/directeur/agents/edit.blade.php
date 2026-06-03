@@ -3,70 +3,323 @@
 @section('title', 'Modifier un agent')
 
 @section('content')
-<div class="container-fluid px-4">
-    <h1 class="mt-4">Modifier un Agent</h1>
+<div class="container-fluid px-4 py-4">
 
+    {{-- En-tête avec dégradé orange --}}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm" style="background: linear-gradient(135deg, #2c1a0a 0%, #4a2c14 50%, #ffd078 100%);">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div class="text-white">
+                            <div class="d-flex align-items-center gap-3 mb-2">
+                                <div class="bg-white bg-opacity-25 rounded-circle p-2">
+                                    <i class="fas fa-user-edit fa-2x"></i>
+                                </div>
+                                <div>
+                                    <h1 class="h3 mb-1 fw-bold">Modifier un agent</h1>
+                                    <p class="mb-0 opacity-75">
+                                        <i class="fas fa-user-tie me-1"></i>
+                                        Agent : <strong>{{ $agent->user->prenom }} {{ $agent->user->nom }}</strong>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <a href="{{ route('directeur.agents.index') }}" class="btn btn-light">
+                                <i class="fas fa-arrow-left me-2"></i>Retour à la liste
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Messages d'erreur --}}
     @if ($errors->any())
-        <div class="alert alert-danger">
-            <ul class="mb-0">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-exclamation-triangle fa-2x me-3"></i>
+                        <div>
+                            <strong>Veuillez corriger les erreurs suivantes :</strong>
+                            <ul class="mb-0 mt-2">
+                                @foreach ($errors->all() as $error)
+                                    <li><i class="fas fa-times-circle me-1"></i>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            </div>
         </div>
     @endif
 
-    <div class="card mb-4">
-        <div class="card-body">
-            <form action="{{ route('directeur.agents.update', $agent->id) }}" method="POST">
-                @csrf
-                @method('PUT')
-
-                <div class="mb-3">
-                    <label class="form-label">Nom</label>
-                    <input type="text" name="nom" class="form-control"
-                           value="{{ old('nom', $agent->user->nom) }}" required>
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 pt-4">
+                    <div class="d-flex align-items-center">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                             style="width: 48px; height: 48px; background: rgba(255, 208, 120, 0.15);">
+                            <i class="fas fa-user-tie fa-2x" style="color: #ffd078;"></i>
+                        </div>
+                        <div>
+                            <h5 class="mb-0" style="color: #b8860b;">Informations de l'agent</h5>
+                            <small class="text-muted">Identité, accès et rattachement au bureau</small>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label">Prénom</label>
-                    <input type="text" name="prenom" class="form-control"
-                           value="{{ old('prenom', $agent->user->prenom) }}" required>
-                </div>
+                <div class="card-body p-4">
+                    <form action="{{ route('directeur.agents.update', $agent->id) }}" method="POST" id="agentForm">
+                        @csrf
+                        @method('PUT')
 
-                <div class="mb-3">
-                    <label class="form-label">Email</label>
-                    <input type="email" name="email" class="form-control"
-                           value="{{ old('email', $agent->user->email) }}" required>
-                </div>
+                        {{-- Ligne 1 : Nom / Prénom --}}
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-user me-1" style="color: #ffd078;"></i>
+                                    Nom <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background: #ffd078; border: none;">
+                                        <i class="fas fa-user" style="color: #2c1a0a;"></i>
+                                    </span>
+                                    <input type="text" name="nom"
+                                           class="form-control @error('nom') is-invalid @enderror"
+                                           value="{{ old('nom', $agent->user->nom) }}" required>
+                                </div>
+                                @error('nom')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
 
-                <div class="mb-3">
-                    <label class="form-label">Mot de passe (laisser vide pour ne pas changer)</label>
-                    <input type="password" name="password" class="form-control">
-                </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-user me-1" style="color: #ffd078;"></i>
+                                    Prénom <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background: #ffd078; border: none;">
+                                        <i class="fas fa-user" style="color: #2c1a0a;"></i>
+                                    </span>
+                                    <input type="text" name="prenom"
+                                           class="form-control @error('prenom') is-invalid @enderror"
+                                           value="{{ old('prenom', $agent->user->prenom) }}" required>
+                                </div>
+                                @error('prenom')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        </div>
 
-                <div class="mb-3">
-                    <label class="form-label">Matricule</label>
-                    <input type="text" name="matricule" class="form-control"
-                           value="{{ old('matricule', $agent->matricule) }}" required>
-                </div>
+                        {{-- Ligne 2 : Email / Matricule --}}
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-envelope me-1" style="color: #ffd078;"></i>
+                                    Email professionnel <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background: #ffd078; border: none;">
+                                        <i class="fas fa-envelope" style="color: #2c1a0a;"></i>
+                                    </span>
+                                    <input type="email" name="email"
+                                           class="form-control @error('email') is-invalid @enderror"
+                                           value="{{ old('email', $agent->user->email) }}" required>
+                                </div>
+                                <div class="form-text">
+                                    <i class="fas fa-info-circle me-1" style="color: #ffd078;"></i>
+                                    Utilisé pour la connexion et les notifications
+                                </div>
+                                @error('email')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
 
-                <div class="mb-3">
-                    <label class="form-label">Bureau affecté</label>
-                    <select name="bureau_id" class="form-select" required>
-                        @foreach ($bureaux as $bureau)
-                            <option value="{{ $bureau->id }}"
-                                {{ old('bureau_id', $agent->bureau_id) == $bureau->id ? 'selected' : '' }}>
-                                {{ $bureau->nom }} ({{ $bureau->codeInterne }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-id-badge me-1" style="color: #ffd078;"></i>
+                                    Matricule <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background: #ffd078; border: none;">
+                                        <i class="fas fa-qrcode" style="color: #2c1a0a;"></i>
+                                    </span>
+                                    <input type="text" name="matricule"
+                                           class="form-control @error('matricule') is-invalid @enderror"
+                                           value="{{ old('matricule', $agent->matricule) }}" required>
+                                </div>
+                                <div class="form-text">
+                                    <i class="fas fa-info-circle me-1" style="color: #ffd078;"></i>
+                                    Identifiant interne de l'agent (ex : AG-001)
+                                </div>
+                                @error('matricule')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        </div>
 
-                <button type="submit" class="btn btn-primary">Mettre à jour</button>
-                <a href="{{ route('directeur.agents.index') }}" class="btn btn-secondary">Annuler</a>
-            </form>
+                        {{-- Mot de passe (optionnel) --}}
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">
+                                <i class="fas fa-lock me-1" style="color: #ffd078;"></i>
+                                Nouveau mot de passe
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text" style="background: #ffd078; border: none;">
+                                    <i class="fas fa-key" style="color: #2c1a0a;"></i>
+                                </span>
+                                <input type="password" name="password"
+                                       class="form-control @error('password') is-invalid @enderror"
+                                       autocomplete="new-password">
+                                <button type="button" class="btn" style="background: #ffd078; color: #2c1a0a;" id="togglePassword">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1" style="color: #ffd078;"></i>
+                                Laissez vide pour ne pas modifier le mot de passe actuel
+                            </div>
+                            @error('password')
+                                <small class="text-danger">{{ $message }}</small>
+                            @enderror
+                        </div>
+
+                        {{-- Bureau affecté --}}
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">
+                                <i class="fas fa-building me-1" style="color: #ffd078;"></i>
+                                Bureau affecté <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text" style="background: #ffd078; border: none;">
+                                    <i class="fas fa-building" style="color: #2c1a0a;"></i>
+                                </span>
+                                <select name="bureau_id" class="form-select @error('bureau_id') is-invalid @enderror" required>
+                                    @foreach ($bureaux as $bureau)
+                                        <option value="{{ $bureau->id }}"
+                                            {{ old('bureau_id', $agent->bureau_id) == $bureau->id ? 'selected' : '' }}>
+                                            {{ $bureau->nom }} ({{ $bureau->codeInterne }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1" style="color: #ffd078;"></i>
+                                Le bureau déterminera sa zone d'intervention principale
+                            </div>
+                            @error('bureau_id')
+                                <small class="text-danger">{{ $message }}</small>
+                            @enderror
+                        </div>
+
+                        {{-- Séparateur --}}
+                        <hr class="my-4">
+
+                        {{-- Boutons --}}
+                        <div class="d-flex justify-content-end gap-3">
+                            <a href="{{ route('directeur.agents.index') }}" class="btn btn-outline-secondary px-4">
+                                <i class="fas fa-times me-2"></i>Annuler
+                            </a>
+                            <button type="submit" class="btn px-4" id="submitBtn" style="background: #ffd078; color: #2c1a0a;">
+                                <i class="fas fa-save me-2"></i>Mettre à jour l'agent
+                                <div class="spinner-border spinner-border-sm ms-2 d-none" role="status" id="spinner">
+                                    <span class="visually-hidden">Chargement...</span>
+                                </div>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 </div>
+
+<style>
+    .card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border-radius: 12px !important;
+    }
+
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+    }
+
+    .form-control:focus, .form-select:focus {
+        border-color: #ffd078;
+        box-shadow: 0 0 0 0.2rem rgba(255, 208, 120, 0.25);
+    }
+
+    .btn-outline-secondary:hover {
+        background-color: #ffd078;
+        border-color: #ffd078;
+        color: #2c1a0a;
+    }
+
+    #submitBtn {
+        transition: all 0.3s ease;
+    }
+
+    #submitBtn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(255, 208, 120, 0.4);
+    }
+
+    @media (max-width: 768px) {
+        .container-fluid {
+            padding: 1rem !important;
+        }
+
+        .d-flex.justify-content-end {
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .d-flex.justify-content-end .btn {
+            width: 100%;
+        }
+    }
+</style>
+
+@push('scripts')
+<script>
+    // Toggle password visibility
+    const togglePassword = document.getElementById('togglePassword');
+    const passwordInput = document.querySelector('input[name="password"]');
+
+    if (togglePassword && passwordInput) {
+        togglePassword.addEventListener('click', function() {
+            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            passwordInput.setAttribute('type', type);
+            this.querySelector('i').classList.toggle('fa-eye');
+            this.querySelector('i').classList.toggle('fa-eye-slash');
+        });
+    }
+
+    // Loader lors de la soumission
+    document.getElementById('agentForm')?.addEventListener('submit', function() {
+        const btn = document.getElementById('submitBtn');
+        const spinner = document.getElementById('spinner');
+        btn.disabled = true;
+        spinner.classList.remove('d-none');
+    });
+
+    // Confirmation si le mot de passe est trop court
+    document.getElementById('agentForm')?.addEventListener('submit', function(e) {
+        const password = document.querySelector('input[name="password"]').value;
+        if (password && password.length > 0 && password.length < 8) {
+            e.preventDefault();
+            alert('Le mot de passe doit contenir au moins 8 caractères.');
+            return false;
+        }
+    });
+</script>
+@endpush
 @endsection

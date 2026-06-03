@@ -3,137 +3,377 @@
 @section('title', 'Mes feuilles de route')
 
 @section('content')
-<div class="px-4 container-fluid">
+<div class="container-fluid px-4 py-4">
 
-    {{-- En-tête --}}
-    <div class="mt-4 mb-3 d-flex justify-content-between align-items-center">
-        <div>
-            <h1 class="mb-1 h3">
-                Mes feuilles de route
-            </h1>
-            <p class="mb-0 text-muted small">
-                Suivi de l’ensemble de tes trajets planifiés, en cours et terminés.
-            </p>
+    {{-- En-tête avec dégradé orange --}}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm" style="background: linear-gradient(135deg, #2c1a0a 0%, #4a2c14 50%, #ffd078 100%);">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-white bg-opacity-25 rounded-circle p-3 me-4">
+                            <i class="fas fa-road fa-2x text-white"></i>
+                        </div>
+                        <div class="text-white">
+                            <h1 class="h3 mb-1 fw-bold">Mes feuilles de route</h1>
+                            <p class="mb-0 opacity-75">
+                                <i class="fas fa-truck-moving me-1"></i>
+                                Suivi de l'ensemble de tes trajets planifiés, en cours et terminés
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Cartes statistiques --}}
+    <div class="row g-4 mb-4">
+        <div class="col-sm-6 col-xl-4">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="rounded p-3" style="background: rgba(255, 208, 120, 0.15);">
+                            <i class="fas fa-calendar-alt fa-2x" style="color: #ffd078;"></i>
+                        </div>
+                    </div>
+                    <h6 class="text-muted text-uppercase small mb-2">Total feuilles</h6>
+                    <h3 class="fw-bold mb-0" style="color: #b8860b;">{{ $feuilles->count() }}</h3>
+                    <small class="text-muted">Feuilles assignées</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-4">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #17a2b8;">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="rounded p-3" style="background: rgba(23, 162, 184, 0.15);">
+                            <i class="fas fa-truck-moving fa-2x" style="color: #17a2b8;"></i>
+                        </div>
+                    </div>
+                    <h6 class="text-muted text-uppercase small mb-2">En cours</h6>
+                    <h3 class="fw-bold mb-0" style="color: #17a2b8;">
+                        {{ $feuilles->where('etat', 'EN_COURS')->count() }}
+                    </h3>
+                    <small class="text-muted">Trajets en cours</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-4">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #28a745;">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="rounded p-3" style="background: rgba(40, 167, 69, 0.15);">
+                            <i class="fas fa-check-circle fa-2x" style="color: #28a745;"></i>
+                        </div>
+                    </div>
+                    <h6 class="text-muted text-uppercase small mb-2">Terminées</h6>
+                    <h3 class="fw-bold mb-0" style="color: #28a745;">
+                        {{ $feuilles->where('etat', 'TERMINER')->count() }}
+                    </h3>
+                    <small class="text-muted">Trajets complétés</small>
+                </div>
+            </div>
         </div>
     </div>
 
     @if($feuilles->isEmpty())
-        <div class="border-0 shadow-sm alert alert-info">
-            <div class="d-flex align-items-center">
-                <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
-                     style="width: 36px; height: 36px; background: rgba(52, 152, 219, 0.12);">
-                    <i class="fas fa-info-circle text-primary"></i>
-                </div>
-                <div>
-                    <strong>Aucune feuille de route trouvée.</strong>
-                    <div class="small text-muted">
-                        Dès qu’une feuille te sera affectée, elle apparaîtra automatiquement ici.
+        <div class="row">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body text-center py-5">
+                        <i class="fas fa-road fa-4x mb-3" style="color: #ffd078;"></i>
+                        <h5 class="text-muted">Aucune feuille de route</h5>
+                        <p class="text-muted mb-0">
+                            Dès qu'une feuille te sera affectée, elle apparaîtra automatiquement ici.
+                        </p>
                     </div>
                 </div>
             </div>
         </div>
     @else
-        <div class="mb-4 border-0 shadow-sm card">
-            <div class="bg-white border-0 card-header">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
-                             style="width: 38px; height: 38px; background: rgba(0, 0, 0, 0.04);">
-                            <i class="fas fa-road text-secondary"></i>
-                        </div>
-                        <div>
-                            <h2 class="mb-0 h6">Liste de mes feuilles de route</h2>
-                            <small class="text-muted">
-                                {{ $feuilles->count() }} feuille(s) de route assignée(s).
-                            </small>
+        <div class="row">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white border-0 pt-4">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <i class="fas fa-list-ul me-2" style="color: #ffd078;"></i>
+                                <span class="fw-semibold">Liste de mes feuilles de route</span>
+                            </div>
+                            <div class="text-muted small">
+                                Total : {{ $feuilles->count() }} feuille(s)
+                            </div>
                         </div>
                     </div>
-                </div>
-            </div>
 
-            <div class="pt-0 card-body">
-                <div class="mt-3 table-responsive">
-                    <table id="datatablesSimple" class="table mb-0 align-middle table-hover">
-                        <thead class="table-light">
-                            <tr>
-                                <th class="text-nowrap">Référence</th>
-                                <th class="text-nowrap">Bureau départ</th>
-                                <th class="text-nowrap">Bureau arrivée</th>
-                                <th class="text-nowrap">Date</th>
-                                <th class="text-nowrap">État</th>
-                                <th class="text-center text-nowrap">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($feuilles as $feuille)
-                                <tr>
-                                    <td class="fw-semibold">
-                                        <span class="border badge bg-light text-dark">
-                                            {{ $feuille->reference }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $feuille->bureauDepart->nom ?? '-' }}</td>
-                                    <td>{{ $feuille->bureauArrivee->nom ?? '-' }}</td>
-                                    <td>{{ \Carbon\Carbon::parse($feuille->date)->format('d/m/Y') }}</td>
-                                    <td>
-                                        @if($feuille->etat === 'PANIFIER')
-                                            <span class="border badge bg-secondary-subtle text-secondary border-secondary-subtle">
-                                                <i class="fas fa-calendar-alt me-1"></i> Planifiée
-                                            </span>
-                                        @elseif($feuille->etat === 'EN_COURS')
-                                            <span class="border badge bg-warning-subtle text-warning border-warning-subtle">
-                                                <i class="fas fa-truck-moving me-1"></i> En cours
-                                            </span>
-                                        @elseif($feuille->etat === 'TERMINER')
-                                            <span class="border badge bg-success-subtle text-success border-success-subtle">
-                                                <i class="fas fa-check-circle me-1"></i> Terminée
-                                            </span>
-                                        @else
-                                            <span class="border badge bg-light text-muted">
-                                                {{ $feuille->etat }}
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td class="text-center">
-                                        {{-- Détail --}}
-                                        <a href="{{ route('convoyeur.feuilles.show', $feuille) }}"
-                                           class="btn btn-sm btn-outline-primary me-1"
-                                           title="Voir les détails">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="small text-uppercase">Référence</th>
+                                        <th class="small text-uppercase">Bureau départ</th>
+                                        <th class="small text-uppercase">Bureau arrivée</th>
+                                        <th class="small text-uppercase">Date</th>
+                                        <th class="small text-uppercase">État</th>
+                                        <th class="text-center small text-uppercase">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($feuilles as $feuille)
+                                        @php
+                                            $etat = $feuille->etat;
+                                            $badgeClass = match($etat) {
+                                                'PANIFIER' => 'bg-warning',
+                                                'EN_COURS' => 'bg-info',
+                                                'TERMINER' => 'bg-success',
+                                                default => 'bg-secondary'
+                                            };
+                                            $badgeIcon = match($etat) {
+                                                'PANIFIER' => 'fa-calendar-alt',
+                                                'EN_COURS' => 'fa-truck-moving',
+                                                'TERMINER' => 'fa-check-circle',
+                                                default => 'fa-circle'
+                                            };
+                                            $etatLabel = match($etat) {
+                                                'PANIFIER' => 'Planifiée',
+                                                'EN_COURS' => 'En cours',
+                                                'TERMINER' => 'Terminée',
+                                                default => $etat
+                                            };
+                                        @endphp
+                                        <tr>
+                                            <td class="fw-semibold">
+                                                <i class="fas fa-box me-2" style="color: #ffd078;"></i>
+                                                <span class="badge" style="background: rgba(255, 208, 120, 0.15); color: #b8860b;">
+                                                    {{ $feuille->reference }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <i class="fas fa-map-marker-alt me-1" style="color: #ffd078;"></i>
+                                                {{ $feuille->bureauDepart->nom ?? '-' }}
+                                            </td>
+                                            <td>
+                                                <i class="fas fa-flag-checkered me-1" style="color: #ffd078;"></i>
+                                                {{ $feuille->bureauArrivee->nom ?? '-' }}
+                                            </td>
+                                            <td>
+                                                <i class="far fa-calendar-alt me-1" style="color: #ffd078;"></i>
+                                                {{ \Carbon\Carbon::parse($feuille->date)->format('d/m/Y') }}
+                                            </td>
+                                            <td>
+                                                <span class="badge {{ $badgeClass }} px-2 py-1">
+                                                    <i class="fas {{ $badgeIcon }} me-1" style="font-size: 10px;"></i>
+                                                    {{ $etatLabel }}
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="btn-group" role="group">
+                                                    <a href="{{ route('convoyeur.feuilles.show', $feuille) }}"
+                                                       class="btn btn-sm btn-outline-secondary"
+                                                       title="Voir les détails">
+                                                        <i class="fas fa-eye"></i>
+                                                    </a>
 
-                                        {{-- Démarrer / terminer selon l'état --}}
-                                        @if($feuille->etat === 'PANIFIER')
-                                            <form action="{{ route('convoyeur.feuilles.demarrer', $feuille) }}"
-                                                  method="POST"
-                                                  class="d-inline">
-                                                @csrf
-                                                <button type="submit"
-                                                        class="btn btn-sm btn-success"
-                                                        title="Démarrer la feuille de route">
-                                                    <i class="fas fa-play"></i>
-                                                </button>
-                                            </form>
-                                        @elseif($feuille->etat === 'EN_COURS')
-                                            <form action="{{ route('convoyeur.feuilles.terminer', $feuille) }}"
-                                                  method="POST"
-                                                  class="d-inline">
-                                                @csrf
-                                                <button type="submit"
-                                                        class="btn btn-sm btn-warning"
-                                                        title="Terminer la feuille de route">
-                                                    <i class="fas fa-flag-checkered"></i>
-                                                </button>
-                                            </form>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                                                    @if($feuille->etat === 'PANIFIER')
+                                                        <form action="{{ route('convoyeur.feuilles.demarrer', $feuille) }}"
+                                                              method="POST" class="d-inline">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm" style="background: #28a745; color: white;">
+                                                                <i class="fas fa-play"></i>
+                                                            </button>
+                                                        </form>
+                                                    @endif
+
+                                                    @if($feuille->etat === 'EN_COURS')
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-danger open-incident-modal"
+                                                                data-feuille-id="{{ $feuille->id }}"
+                                                                data-feuille-ref="{{ $feuille->reference }}">
+                                                            <i class="fas fa-exclamation-triangle"></i>
+                                                        </button>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     @endif
 </div>
+
+{{-- Modal pour signaler un incident (en dehors de la boucle) --}}
+<div class="modal fade" id="incidentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <form id="incidentForm" method="POST">
+                @csrf
+                <div class="modal-header" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);">
+                    <h5 class="modal-title text-white">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Signaler un incident
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Référence de la feuille</label>
+                        <input type="text" id="feuille_reference" class="form-control" disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-comment me-1" style="color: #dc3545;"></i>
+                            Motif de l'incident <span class="text-danger">*</span>
+                        </label>
+                        <textarea name="motif_incident"
+                                  class="form-control"
+                                  rows="4"
+                                  required
+                                  placeholder="Décrivez l'incident rencontré..."></textarea>
+                    </div>
+                    <div class="alert alert-light border" style="background: rgba(220, 53, 69, 0.05);">
+                        <i class="fas fa-info-circle me-1" style="color: #dc3545;"></i>
+                        <small>Ce signalement sera transmis à la direction pour traitement.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Annuler
+                    </button>
+                    <button type="submit" class="btn" style="background: #dc3545; color: white;">
+                        <i class="fas fa-paper-plane me-1"></i>Envoyer le signalement
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border-radius: 12px !important;
+    }
+
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+    }
+
+    .table tbody tr {
+        transition: background-color 0.2s;
+    }
+
+    .table tbody tr:hover {
+        background-color: rgba(255, 208, 120, 0.05);
+    }
+
+    .btn-group .btn {
+        margin: 0 2px;
+        border-radius: 6px;
+    }
+
+    .btn-outline-secondary:hover {
+        background-color: #ffd078;
+        border-color: #ffd078;
+        color: #2c1a0a;
+    }
+
+    .modal-content {
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    @media (max-width: 768px) {
+        .container-fluid {
+            padding: 1rem !important;
+        }
+
+        .btn-group {
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .btn-group .btn {
+            margin: 0;
+        }
+
+        .table {
+            font-size: 12px;
+        }
+
+        .badge {
+            font-size: 10px;
+        }
+    }
+</style>
+
+@push('scripts')
+<script>
+    // Gestion manuelle du modal sans Bootstrap
+    document.addEventListener('DOMContentLoaded', function() {
+        const modal = document.getElementById('incidentModal');
+        const form = document.getElementById('incidentForm');
+        const feuilleRefInput = document.getElementById('feuille_reference');
+
+        // Ouvrir le modal
+        document.querySelectorAll('.open-incident-modal').forEach(button => {
+            button.addEventListener('click', function() {
+                const feuilleId = this.getAttribute('data-feuille-id');
+                const feuilleRef = this.getAttribute('data-feuille-ref');
+
+                // Mettre à jour le formulaire
+                form.action = `/convoyeur/feuilles/${feuilleId}/signaler-incident`;
+                feuilleRefInput.value = feuilleRef;
+
+                // Afficher le modal
+                modal.classList.add('show');
+                modal.style.display = 'block';
+                document.body.classList.add('modal-open');
+
+                // Créer un backdrop
+                const backdrop = document.createElement('div');
+                backdrop.className = 'modal-backdrop fade show';
+                document.body.appendChild(backdrop);
+            });
+        });
+
+        // Fermer le modal
+        const closeButtons = modal.querySelectorAll('[data-bs-dismiss="modal"], .btn-close');
+        closeButtons.forEach(btn => {
+            btn.addEventListener('click', function() {
+                modal.classList.remove('show');
+                modal.style.display = 'none';
+                document.body.classList.remove('modal-open');
+
+                // Supprimer le backdrop
+                const backdrop = document.querySelector('.modal-backdrop');
+                if (backdrop) backdrop.remove();
+
+                // Reset form
+                form.reset();
+            });
+        });
+
+        // Fermer en cliquant à l'extérieur
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                modal.classList.remove('show');
+                modal.style.display = 'none';
+                document.body.classList.remove('modal-open');
+                const backdrop = document.querySelector('.modal-backdrop');
+                if (backdrop) backdrop.remove();
+            }
+        });
+    });
+</script>
+@endpush
 @endsection

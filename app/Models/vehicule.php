@@ -16,6 +16,10 @@ class vehicule extends Model
         'actif'
     ];
 
+    protected $casts = [
+        'actif' => 'boolean',
+    ];
+
     public function convoyeurs(){
         return $this->hasMany(convoyeur::class);
     }

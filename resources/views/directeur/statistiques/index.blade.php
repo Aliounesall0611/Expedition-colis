@@ -3,7 +3,6 @@
 @section('title', 'Statistiques globales')
 
 @section('content')
-{{-- Tableau de correspondance des status courant --}}
 @php
     use App\Models\coli;
 
@@ -12,7 +11,6 @@
     $modePaiementLabels   = coli::modePaiementLabels();
     $statutPaiementLabels = coli::statutPaiementLabels();
 
-    //Tableau des labels de periodes
     $periodeLabels = [
         'last_10_days' => '10 derniers jours',
         'this_month' => 'Ce mois-ci',
@@ -20,282 +18,325 @@
         'this_year' => 'Cette année',
         'last_year' => 'Année dernière'
     ];
-
 @endphp
 
-<div class="px-4 container-fluid">
-    <h1 class="mt-4 ">Statistiques globales</h1>
-    {{-- les cartes  --}}
-<div class="row g-3 mb-4 mt-2">
-    {{-- Total colis --}}
-    <div class="col-md-3">
-        <div class="card border border-light order-card bg-c-blue shadow h-100">
-            <div class="card-body d-flex align-items-center">
-                <div class="me-3 rounded-circle bg-primary bg-opacity-10 text-white d-flex align-items-center justify-content-center"
-                     style="width: 48px; height: 48px;background: rgba(255,255,255,0.18);
-                        box-shadow: 0 0 0 3px rgba(255,255,255,0.25);
-                        border-radius: 50%;">
-                    <i class="fas fa-box-open "></i>
-                </div>
-                <div>
-                    <div class="text-white small">Total colis</div>
-                    <div class="fs-4 fw-bold">{{ $totalColis }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="container-fluid px-4 py-4">
 
-    {{-- Colis créés aujourd'hui --}}
-    <div class="col-md-3">
-        <div class="card border border-light order-card bg-c-green shadow h-100">
-            <div class="card-body d-flex align-items-center">
-                <div class="me-3 rounded-circle bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center"
-                     style="width: 48px; height: 48px;background: rgba(255,255,255,0.18);
-                        box-shadow: 0 0 0 3px rgba(255,255,255,0.25);
-                        border-radius: 50%;">
-                    <i class="fas fa-calendar-day"></i>
-                </div>
-                <div>
-                    <div class="text-white small">Colis créés aujourd'hui</div>
-                    <div class="fs-4 fw-bold">{{ $colisAujourdHui }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Colis créés ce mois-ci --}}
-    <div class="col-md-3">
-        <div class="card border border-light order-card bg-c-yellow shadow h-100">
-            <div class="card-body d-flex align-items-center">
-                <div class="me-3 rounded-circle bg-info bg-opacity-10 text-white d-flex align-items-center justify-content-center"
-                     style="width: 48px; height: 48px;background: rgba(255,255,255,0.18);
-                        box-shadow: 0 0 0 3px rgba(255,255,255,0.25);
-                        border-radius: 50%;">
-                    <i class="fas fa-calendar-alt"></i>
-                </div>
-                <div>
-                    <div class="text-white small">Colis créés ce mois-ci</div>
-                    <div class="fs-4 fw-bold">{{ $colisMois }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Colis retournés + taux --}}
-    <div class="col-md-3">
-        <div class="card border border-light order-card bg-c-pink shadow h-100">
-            <div class="card-body">
-                <div class="d-flex align-items-center mb-2">
-                    <div class="me-3 rounded-circle bg-danger bg-opacity-10 text-white d-flex align-items-center justify-content-center"
-                         style="width: 48px; height: 48px;background: rgba(255,255,255,0.18);
-                            box-shadow: 0 0 0 3px rgba(255,255,255,0.25);
-                            border-radius: 50%;">
-                        <i class="fas fa-undo-alt"></i>
-                    </div>
-                    <div>
-                        <div class="text-white small">Colis retournés</div>
-                        <div class="fs-4 fw-bold">{{ $colisRetournes }}</div>
-                    </div>
-                </div>
-
-                <div class="small text-white mb-1">
-                    Taux de retour
-                    <span class="badge bg-danger bg-opacity-75 ms-1">{{ $tauxRetour }} %</span>
-                </div>
-
-                {{-- barre de progression pour le taux de retour --}}
-                <div class="progress" style="height: 6px;">
-                    <div class="progress-bar bg-danger" role="progressbar"
-                         style="width: {{ min($tauxRetour, 100) }}%;"
-                         aria-valuenow="{{ $tauxRetour }}" aria-valuemin="0" aria-valuemax="100">
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
- {{-- Bloc stats détaillées : 3 cartes à gauche, 1 grande à droite --}}
-<div class="row mt-3 g-3 align-items-stretch">
-
-    {{-- COLONNE GAUCHE : 3 cartes empilées --}}
-    <div class="col-lg-6 d-flex flex-column gap-3">
-
-        {{-- 1) Colis par mode de paiement --}}
-        <div class="card shadow-sm">
-            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
-                <span class="fw-semibold">
-                    <i class="fas fa-money-bill-wave me-2 text-info"></i>
-                    Colis par mode de règlement
-                </span>
-            </div>
-            <div class="card-body table-responsive">
-                <table class="table table-sm align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Mode de règlement</th>
-                            <th class="text-end">Nombre</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($parModePaiement as $ligne)
-                            <tr>
-                                <td>{{ $modePaiementLabels[$ligne->modePaiement] ?? $ligne->modePaiement }}</td>
-                                <td class="text-end fw-semibold">{{ $ligne->total }}</td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="2" class="text-center text-muted">Aucun colis pour le moment.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        {{-- 2) Colis par statut de paiement --}}
-        <div class="card shadow-sm">
-            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
-                <span class="fw-semibold">
-                    <i class="fas fa-receipt me-2 text-warning"></i>
-                    Colis par statut de paiement
-                </span>
-            </div>
-            <div class="card-body table-responsive">
-                <table class="table table-sm align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Statut de paiement</th>
-                            <th class="text-end">Nombre</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($parStatutPaiement as $ligne)
-                            <tr>
-                                <td>{{ $statutPaiementLabels[$ligne->statuPaiement] ?? $ligne->statuPaiement }}</td>
-                                <td class="text-end fw-semibold">{{ $ligne->total }}</td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="2" class="text-center text-muted">Aucun colis pour le moment.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        {{-- 3) Colis par mode de retrait --}}
-        <div class="card shadow-sm">
-            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
-                <span class="fw-semibold">
-                    <i class="fas fa-route me-2 text-success"></i>
-                    Colis par mode de retrait
-                </span>
-            </div>
-            <div class="card-body table-responsive">
-                <table class="table table-sm align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Mode de retrait</th>
-                            <th class="text-end">Nombre</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($parModeRetrait as $ligne)
-                            <tr>
-                                <td>{{ $modeRetraitLabels[$ligne->modeRetrait] ?? $ligne->modeRetrait }}</td>
-                                <td class="text-end fw-semibold">{{ $ligne->total }}</td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="2" class="text-center text-muted">Aucun colis pour le moment.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-    </div>
-
-    {{-- COLONNE DROITE : carte graphique occupant toute la hauteur --}}
-    <div class="col-lg-6 d-flex">
-        <div class="card shadow-sm w-100 h-100">
-            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
-                <span class="fw-semibold">
-                    <i class="fas fa-stream me-2 text-primary"></i>
-                    Colis par statut courant
-                </span>
-            </div>
-            <div class="card-body d-flex justify-content-center align-items-center">
-                <div style="max-width: 600px; width: 100%;height: 420px;">
-                    <canvas id="statutCourantChart"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-
-</div>
-
-    {{-- Colis par date de création(fltré par periode) --}}
-    {{-- Formulaire de sélection de période --}}
-    <form method="GET" action="{{ route('directeur.statistiques.index') }}" class="mb-1 mt-3">
-        <div class="row g-3 align-items-center">
-            <div class="col-auto">
-                <label for="periode" class="col-form-label fw-semibold">Période :</label>
-            </div>
-            <div class="col-auto">
-                <select name="periode" id="periode" class="form-select" onchange="this.form.submit()">
-                    <option value="last_10_days" {{ $periode === 'last_10_days' ? 'selected' : '' }}>
-                        10 derniers jours
-                    </option>
-                    <option value="this_month" {{ $periode === 'this_month' ? 'selected' : '' }}>
-                        Ce mois-ci
-                    </option>
-                    <option value="last_month" {{ $periode === 'last_month' ? 'selected' : '' }}>
-                        Mois dernier
-                    </option>
-                    <option value="this_year" {{ $periode === 'this_year' ? 'selected' : '' }}>
-                        Cette année
-                    </option>
-                    <option value="last_year" {{ $periode === 'last_year' ? 'selected' : '' }}>
-                        Année dernière
-                    </option>
-                </select>
-            </div>
-        </div>
-    </form>
-    <div class="row g-3 mt-1">
+    {{-- En-tête avec dégradé orange --}}
+    <div class="row mb-4">
         <div class="col-12">
-            <div class="card shadow-sm mt-3">
-                <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold">
-                        <i class="fas fa-history me-2 text-secondary"></i>
-                        Colis par date de création ({{ $periodeLabels[$periode] ?? '10 derniers jours' }})
-                    </span>
+            <div class="card border-0 shadow-sm" style="background: linear-gradient(135deg, #2c1a0a 0%, #4a2c14 50%, #ffd078 100%);">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-white bg-opacity-25 rounded-circle p-3 me-4">
+                            <i class="fas fa-chart-line fa-2x text-white"></i>
+                        </div>
+                        <div class="text-white">
+                            <h1 class="h3 mb-1 fw-bold">Statistiques globales</h1>
+                            <p class="mb-0 opacity-75">
+                                <i class="fas fa-calendar-alt me-1"></i>
+                                {{ \Carbon\Carbon::now()->locale('fr')->translatedFormat('l d F Y') }}
+                            </p>
+                        </div>
+                    </div>
                 </div>
-                <div class="card-body table-responsive">
-                    <table class="table table-sm align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Date</th>
-                                <th class="text-end">Nombre de colis</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($colisParDate as $ligne)
+            </div>
+        </div>
+    </div>
+
+    {{-- Cartes de statistiques --}}
+    <div class="row g-4 mb-4">
+        <div class="col-md-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="rounded p-3" style="background: rgba(255, 208, 120, 0.15);">
+                            <i class="fas fa-box-open fa-2x" style="color: #ffd078;"></i>
+                        </div>
+                        <i class="fas fa-chart-simple text-muted"></i>
+                    </div>
+                    <h6 class="text-muted text-uppercase small mb-2">Total colis</h6>
+                    <h3 class="fw-bold mb-0" style="color: #b8860b;">{{ number_format($totalColis, 0, ',', ' ') }}</h3>
+                    <small class="text-muted">Tous les colis enregistrés</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #28a745;">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="rounded p-3" style="background: rgba(40, 167, 69, 0.15);">
+                            <i class="fas fa-calendar-day fa-2x" style="color: #28a745;"></i>
+                        </div>
+                    </div>
+                    <h6 class="text-muted text-uppercase small mb-2">Colis créés aujourd'hui</h6>
+                    <h3 class="fw-bold mb-0" style="color: #28a745;">{{ number_format($colisAujourdHui, 0, ',', ' ') }}</h3>
+                    <small class="text-muted">Activité du jour</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #17a2b8;">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="rounded p-3" style="background: rgba(23, 162, 184, 0.15);">
+                            <i class="fas fa-calendar-alt fa-2x" style="color: #17a2b8;"></i>
+                        </div>
+                    </div>
+                    <h6 class="text-muted text-uppercase small mb-2">Colis créés ce mois-ci</h6>
+                    <h3 class="fw-bold mb-0" style="color: #17a2b8;">{{ number_format($colisMois, 0, ',', ' ') }}</h3>
+                    <small class="text-muted">Performance mensuelle</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #dc3545;">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="rounded p-3" style="background: rgba(220, 53, 69, 0.15);">
+                            <i class="fas fa-undo-alt fa-2x" style="color: #dc3545;"></i>
+                        </div>
+                    </div>
+                    <h6 class="text-muted text-uppercase small mb-2">Colis retournés</h6>
+                    <h3 class="fw-bold mb-0" style="color: #dc3545;">{{ number_format($colisRetournes, 0, ',', ' ') }}</h3>
+                    <div class="mt-2">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted">Taux de retour</span>
+                            <span class="fw-semibold" style="color: #dc3545;">{{ $tauxRetour }}%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-danger" role="progressbar"
+                                 style="width: {{ min($tauxRetour, 100) }}%;"
+                                 aria-valuenow="{{ $tauxRetour }}" aria-valuemin="0" aria-valuemax="100">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Bloc stats détaillées --}}
+    <div class="row g-4 mt-2 align-items-stretch">
+        {{-- Colonne gauche : 3 cartes --}}
+        <div class="col-lg-6 d-flex flex-column gap-4">
+            {{-- 1) Colis par mode de paiement --}}
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 pt-4">
+                    <h6 class="text-uppercase mb-0" style="color: #b8860b;">
+                        <i class="fas fa-money-bill-wave me-2" style="color: #ffd078;"></i>
+                        Colis par mode de règlement
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
                                 <tr>
-                                    <td>{{ \Carbon\Carbon::parse($ligne->dateCreation)->format('d/m/Y') }}</td>
-                                    <td class="text-end fw-semibold">{{ $ligne->total }}</td>
+                                    <th class="small text-uppercase">Mode de règlement</th>
+                                    <th class="text-end small text-uppercase">Nombre</th>
                                 </tr>
-                            @empty
+                            </thead>
+                            <tbody>
+                                @forelse($parModePaiement as $ligne)
+                                    <tr>
+                                        <td>
+                                            <i class="fas fa-credit-card me-2" style="color: #ffd078;"></i>
+                                            {{ $modePaiementLabels[$ligne->modePaiement] ?? $ligne->modePaiement }}
+                                        </td>
+                                        <td class="text-end fw-semibold">
+                                            <span class="badge" style="background: #ffd078; color: #2c1a0a;">
+                                                {{ number_format($ligne->total, 0, ',', ' ') }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="2" class="text-center py-4 text-muted">
+                                            <i class="fas fa-chart-simple fa-2x mb-2 d-block" style="color: #ffd078;"></i>
+                                            Aucune donnée disponible
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            {{-- 2) Colis par statut de paiement --}}
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 pt-4">
+                    <h6 class="text-uppercase mb-0" style="color: #b8860b;">
+                        <i class="fas fa-receipt me-2" style="color: #ffd078;"></i>
+                        Colis par statut de paiement
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
                                 <tr>
-                                    <td colspan="2" class="text-center text-muted">Aucun colis pour le moment.</td>
+                                    <th class="small text-uppercase">Statut de paiement</th>
+                                    <th class="text-end small text-uppercase">Nombre</th>
                                 </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @forelse($parStatutPaiement as $ligne)
+                                    <tr>
+                                        <td>
+                                            @if($ligne->statuPaiement === 'PAYE')
+                                                <i class="fas fa-check-circle me-2" style="color: #28a745;"></i>
+                                            @else
+                                                <i class="fas fa-clock me-2" style="color: #ffc107;"></i>
+                                            @endif
+                                            {{ $statutPaiementLabels[$ligne->statuPaiement] ?? $ligne->statuPaiement }}
+                                        </td>
+                                        <td class="text-end fw-semibold">
+                                            <span class="badge" style="background: #ffd078; color: #2c1a0a;">
+                                                {{ number_format($ligne->total, 0, ',', ' ') }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="2" class="text-center py-4 text-muted">
+                                            <i class="fas fa-chart-simple fa-2x mb-2 d-block" style="color: #ffd078;"></i>
+                                            Aucune donnée disponible
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            {{-- 3) Colis par mode de retrait --}}
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 pt-4">
+                    <h6 class="text-uppercase mb-0" style="color: #b8860b;">
+                        <i class="fas fa-route me-2" style="color: #ffd078;"></i>
+                        Colis par mode de retrait
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="small text-uppercase">Mode de retrait</th>
+                                    <th class="text-end small text-uppercase">Nombre</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($parModeRetrait as $ligne)
+                                    <tr>
+                                        <td>
+                                            @if($ligne->modeRetrait === 'DOMICILE')
+                                                <i class="fas fa-home me-2" style="color: #28a745;"></i>
+                                            @else
+                                                <i class="fas fa-building me-2" style="color: #17a2b8;"></i>
+                                            @endif
+                                            {{ $modeRetraitLabels[$ligne->modeRetrait] ?? $ligne->modeRetrait }}
+                                        </td>
+                                        <td class="text-end fw-semibold">
+                                            <span class="badge" style="background: #ffd078; color: #2c1a0a;">
+                                                {{ number_format($ligne->total, 0, ',', ' ') }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="2" class="text-center py-4 text-muted">
+                                            <i class="fas fa-chart-simple fa-2x mb-2 d-block" style="color: #ffd078;"></i>
+                                            Aucune donnée disponible
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Colonne droite : Graphique --}}
+        <div class="col-lg-6 d-flex">
+            <div class="card border-0 shadow-sm w-100">
+                <div class="card-header bg-white border-0 pt-4">
+                    <h6 class="text-uppercase mb-0" style="color: #b8860b;">
+                        <i class="fas fa-chart-pie me-2" style="color: #ffd078;"></i>
+                        Colis par statut courant
+                    </h6>
+                </div>
+                <div class="card-body d-flex justify-content-center align-items-center" style="min-height: 400px;">
+                    <div style="width: 100%; height: 380px;">
+                        <canvas id="statutCourantChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Colis par date de création --}}
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 pt-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                        <h6 class="text-uppercase mb-0" style="color: #b8860b;">
+                            <i class="fas fa-calendar-alt me-2" style="color: #ffd078;"></i>
+                            Colis par date de création
+                        </h6>
+                        <form method="GET" action="{{ route('directeur.statistiques.index') }}" class="d-flex align-items-center gap-2">
+                            <label for="periode" class="text-muted small">Période :</label>
+                            <select name="periode" id="periode" class="form-select form-select-sm" style="width: auto; background: #ffd078; color: #2c1a0a; border: none;" onchange="this.form.submit()">
+                                <option value="last_10_days" {{ $periode === 'last_10_days' ? 'selected' : '' }}>📅 10 derniers jours</option>
+                                <option value="this_month" {{ $periode === 'this_month' ? 'selected' : '' }}>📆 Ce mois-ci</option>
+                                <option value="last_month" {{ $periode === 'last_month' ? 'selected' : '' }}>📆 Mois dernier</option>
+                                <option value="this_year" {{ $periode === 'this_year' ? 'selected' : '' }}>📅 Cette année</option>
+                                <option value="last_year" {{ $periode === 'last_year' ? 'selected' : '' }}>📅 Année dernière</option>
+                            </select>
+                        </form>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="small text-uppercase">Date</th>
+                                    <th class="text-end small text-uppercase">Nombre de colis</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($colisParDate as $ligne)
+                                    <tr>
+                                        <td>>
+                                            <i class="far fa-calendar-alt me-2" style="color: #ffd078;"></i>
+                                            {{ \Carbon\Carbon::parse($ligne->dateCreation)->format('d/m/Y') }}
+                                         </td>
+                                        <td class="text-end">
+                                            <span class="badge" style="background: #ffd078; color: #2c1a0a; font-size: 14px;">
+                                                {{ number_format($ligne->total, 0, ',', ' ') }} colis
+                                            </span>
+                                        </td>
+                                    </table>
+                                @empty
+                                    <tr>
+                                        <td colspan="2" class="text-center py-4 text-muted">
+                                            <i class="fas fa-chart-line fa-2x mb-2 d-block" style="color: #ffd078;"></i>
+                                            Aucune donnée disponible pour cette période
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
@@ -304,38 +345,54 @@
 
 @push('styles')
 <style>
-    .order-card {
-        color: #fff;
-        border: none;
-        border-radius: 0.5rem;
-        box-shadow: 0 1px 3px rgba(4, 26, 55, 0.2);
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    .card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border-radius: 12px !important;
     }
 
-    .order-card:hover {
+    .card:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(4, 26, 55, 0.25);
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
     }
 
-    .bg-c-blue {
-        background: linear-gradient(45deg, #4099ff, #73b4ff);
+    .table tbody tr {
+        transition: background-color 0.2s;
     }
 
-    .bg-c-green {
-        background: linear-gradient(45deg, #2ed8b6, #59e0c5);
+    .table tbody tr:hover {
+        background-color: rgba(255, 208, 120, 0.05);
     }
 
-    .bg-c-yellow {
-        background: linear-gradient(45deg, #FFB64D, #ffcb80);
+    .progress {
+        background-color: rgba(220, 53, 69, 0.2);
+        border-radius: 10px;
     }
 
-    .bg-c-pink {
-        background: linear-gradient(45deg, #FF5370, #ff869a);
+    select.form-select-sm {
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    select.form-select-sm:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(255, 208, 120, 0.3);
+    }
+
+    @media (max-width: 768px) {
+        .container-fluid {
+            padding: 1rem !important;
+        }
+
+        .card-header .d-flex {
+            flex-direction: column;
+            align-items: flex-start !important;
+        }
     }
 </style>
 @endpush
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const canvas = document.getElementById('statutCourantChart');
@@ -363,37 +420,38 @@ document.addEventListener('DOMContentLoaded', function() {
     const total = data.reduce((a, b) => a + b, 0);
 
     const backgroundColors = [
-        'rgba(54, 162, 235, 0.7)',
-        'rgba(75, 192, 192, 0.7)',
-        'rgba(255, 205, 86, 0.7)',
-        'rgba(255, 99, 132, 0.7)',
-        'rgba(153, 102, 255, 0.7)',
-        'rgba(255, 159, 64, 0.7)',
+        'rgba(255, 208, 120, 0.8)',
+        'rgba(255, 193, 7, 0.8)',
+        'rgba(40, 167, 69, 0.8)',
+        'rgba(23, 162, 184, 0.8)',
+        'rgba(220, 53, 69, 0.8)',
+        'rgba(102, 126, 234, 0.8)',
     ];
 
     new Chart(canvas, {
-        type: 'pie',
+        type: 'doughnut',
         data: {
             labels: labels,
             datasets: [{
                 data: data,
                 backgroundColor: backgroundColors.slice(0, data.length),
                 borderWidth: 2,
-                borderColor:'#ffffff'
+                borderColor: '#ffffff',
+                hoverOffset: 10
             }]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: false, //pour remplir le conteneur de 420px de haut
+            maintainAspectRatio: false,
             plugins: {
                 legend: {
                     display: true,
                     position: 'bottom',
-                    'align': 'center', //alignement au centre
-                    labels: { padding: 12, //espace entre les lignes/ elements
-                        boxWidth: 14, //taille des carrres de couleur
+                    labels: {
+                        padding: 12,
+                        boxWidth: 14,
                         boxHeight: 14,
-                        usePointStyle: true, //petites pastilles rondes
+                        usePointStyle: true,
                         pointStyle: 'circle',
                         font: { size: 12 }
                     }
@@ -420,5 +478,4 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 @endpush
-
 @endsection

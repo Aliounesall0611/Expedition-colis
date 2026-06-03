@@ -8,29 +8,41 @@ use Illuminate\Database\Eloquent\Model;
 class coli extends Model
 {
     protected $table = 'colis';
-    protected $dates = ['dateCreation', 'dateArriveDest', 'datelimite'];
+    protected $casts = ['dateCreation'=>'date',
+     'dateArriveDest'=>'date', 'datelimite'=>'date',
+     'dateRetrait'=>'date', 'dateRetourInitie'=>'date',];
 
     use HasFactory;
 
     protected $fillable = [
-        'reference',
-        'destinataire_nom',
-        'destinataire_prenom',
-        'destinataire_telephone',
-        'contenu',
-        'poids',
-        'natureColis',
-        'statuCourant',
-        'dateCreation',
-        'dateArriveDest',
-        'datelimite',
-        'modeRetrait',
-        'modePaiement',
-        'statuPaiement',
-        'bureau_origine_id',
-        'bureau_destinataire_id',
-        'feuille_route_id',
-        'montant',
+     'reference',
+    'expediteur_nom',
+    'expediteur_prenom',
+    'expediteur_telephone',
+    'destinataire_nom',
+    'destinataire_prenom',
+    'destinataire_telephone',
+    'destinataire_type_piece',
+    'destinataire_num_piece',
+    'contenu',
+    'poids',
+    'natureColis',
+    'statuCourant',
+    'dateCreation',
+    'dateArriveDest',
+    'datelimite',
+    'dateRetrait',
+    'dateRetourInitie',
+    'modeRetrait',
+    'modePaiement',
+    'statuPaiement',
+    'montant',
+    'bureau_origine_id',
+    'bureau_destinataire_id',
+    'feuille_route_id',
+    'agent_post_id',
+    'livreur_id',
+
     ];
 
     public static function natureLabels(): array
