@@ -187,16 +187,17 @@
                                                    title="Ajouter une règle tarifaire">
                                                     <i class="fas fa-plus-circle"></i>
                                                 </a>
-                                                <form action="{{ route('directeur.tarifs.destroy', $zone->id) }}"
-                                                      method="POST"
-                                                      class="d-inline"
-                                                      onsubmit="return confirm('⚠️ Supprimer cette zone supprimera également toutes ses règles tarifaires associées. Cette action est irréversible. Confirmer ?');">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button class="btn btn-sm btn-outline-danger" type="submit" title="Supprimer la zone">
-                                                        <i class="fas fa-trash-alt"></i>
-                                                    </button>
-                                                </form>
+                                                  <form action="{{ route('directeur.tarifs.destroy', $zone) }}"
+              method="POST"
+              class="d-inline"
+              id="delete-form-{{ $zone->id }}"
+              onsubmit="return confirmDelete({{ $zone->id }}, '{{ $zone->nomZone }}');">
+            @csrf
+            @method('DELETE')
+            <button class="btn btn-sm btn-outline-danger" type="submit" title="Supprimer la zone">
+                <i class="fas fa-trash-alt"></i>
+            </button>
+        </form>
                                             </div>
                                         </td>
                                     </tr>
@@ -285,6 +286,68 @@
 </style>
 
 <script>
+    // Recherche dynamique
+    document.addEventListener('DOMContentLoaded', function() {
+        const searchInput = document.getElementById('searchInput');
+        const tableRows = document.querySelectorAll('#zonesTable tbody tr');
+
+        if (searchInput) {
+            searchInput.addEventListener('keyup', function() {
+                const searchTerm = this.value.toLowerCase();
+
+                tableRows.forEach(row => {
+                    if (row.classList.contains('empty-row')) return;
+
+                    const searchData = row.getAttribute('data-search');
+                    if (searchData && searchData.includes(searchTerm)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+
+                // Afficher un message si aucun résultat
+                const visibleRows = Array.from(tableRows).filter(row =>
+                    !row.classList.contains('empty-row') && row.style.display !== 'none'
+                );
+
+                if (visibleRows.length === 0 && tableRows.length > 0) {
+                    let emptyMsg = document.querySelector('.no-result-message');
+                    if (!emptyMsg) {
+                        const tbody = document.querySelector('#zonesTable tbody');
+                        emptyMsg = document.createElement('tr');
+                        emptyMsg.className = 'no-result-message';
+                        emptyMsg.innerHTML = `
+                            <td colspan="3" class="text-center py-4">
+                                <i class="fas fa-search fa-2x mb-2 d-block" style="color: #ffd078;"></i>
+                                <span class="text-muted">Aucune zone trouvée</span>
+                            </td>
+                        `;
+                        tbody.appendChild(emptyMsg);
+                    }
+                } else {
+                    const emptyMsg = document.querySelector('.no-result-message');
+                    if (emptyMsg) emptyMsg.remove();
+                }
+            });
+        }
+    });
+
+    // Fonction de confirmation améliorée
+    function confirmDelete(id, nomZone) {
+        const nbRegles = {{ $zone->regles()->count() ?? 0 }};
+        let message = `⚠️ Supprimer la zone "${nomZone}" ?\n\n`;
+
+        if (nbRegles > 0) {
+            message += `Cette zone a ${nbRegles} règle(s) tarifaire(s) associée(s).\n`;
+            message += `Elles seront également supprimées.\n\n`;
+        }
+
+        message += `Cette action est irréversible. Confirmer ?`;
+
+        return confirm(message);
+    }
+
     // Recherche dynamique
     document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('searchInput');

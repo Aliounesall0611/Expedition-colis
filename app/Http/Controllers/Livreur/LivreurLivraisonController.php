@@ -5,25 +5,18 @@ namespace App\Http\Controllers\Livreur;
 use App\Http\Controllers\Controller;
 use App\Models\livraison_domicile;
 use App\Models\coli;
+use App\Models\paiement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Carbon;
-use App\Models\paiement;
 
 class LivreurLivraisonController extends Controller
 {
-    // Voir les statistiques (version améliorée avec graphiques)
-    public function statistiques(Request $request)
+    /**
+     * Gère les périodes et retourne les dates de début et fin
+     */
+    private function getPeriodeDates(string $periode): array
     {
-        $user = Auth::user();
-        $livreur = $user->livreur;
-
-        if (!$livreur) {
-            abort(403, "Aucun profil livreur associé à votre compte.");
-        }
-
-        $periode = $request->input('periode', 'mois');
-
         $now = Carbon::today();
         $periodeLabel = '';
 
@@ -35,13 +28,21 @@ class LivreurLivraisonController extends Controller
             default      => [$now->copy()->startOfMonth(), $now->copy()->endOfMonth(), 'Ce mois'],
         };
 
+        return [$start, $end, $periodeLabel];
+    }
+
+    /**
+     * Récupère les statistiques de base pour un livreur sur une période donnée
+     */
+    private function getStatistiques($livreurId, $start, $end): array
+    {
         $query = livraison_domicile::with('colis')
-            ->where('livreur_id', $livreur->id)
+            ->where('livreur_id', $livreurId)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()]);
 
-        $total   = (clone $query)->count();
+        $total = (clone $query)->count();
         $livrees = (clone $query)->where('etat', 'LIVRE')->count();
-        $echecs  = (clone $query)->where('etat', 'ECHEC')->count();
+        $echecs = (clone $query)->where('etat', 'ECHEC')->count();
 
         $tauxSucces = $total > 0 ? round($livrees / $total * 100, 1) : 0;
         $tauxEchec = $total > 0 ? round($echecs / $total * 100, 1) : 0;
@@ -56,7 +57,7 @@ class LivreurLivraisonController extends Controller
             ->where('etat', 'LIVRE')
             ->whereHas('colis', function ($q) {
                 $q->where('modePaiement', 'RECEPTION')
-                  ->where('statuPaiement', 'PAYE');
+                    ->where('statuPaiement', 'PAYE');
             })
             ->count();
 
@@ -88,22 +89,23 @@ class LivreurLivraisonController extends Controller
                 ];
             });
 
-        return view('livreur.statistiques.index', [
-            'periode'          => $periodeLabel,
-            'total'            => $total,
-            'livrees'          => $livrees,
-            'echecs'           => $echecs,
-            'tauxSucces'       => $tauxSucces,
-            'tauxEchec'        => $tauxEchec,
-            'totalEncaisse'    => $totalEncaisse,
+        return [
+            'total' => $total,
+            'livrees' => $livrees,
+            'echecs' => $echecs,
+            'tauxSucces' => $tauxSucces,
+            'tauxEchec' => $tauxEchec,
+            'totalEncaisse' => $totalEncaisse,
             'codLivreesPayees' => $codLivreesPayees,
             'performanceParZone' => $performanceParZone,
             'evolutionParJour' => $evolutionParJour,
-        ]);
+        ];
     }
 
-    // Tournée du jour
-    public function duJour()
+    /**
+     * Vérifie que l'utilisateur a un profil livreur
+     */
+    private function getLivreurOrFail()
     {
         $user = Auth::user();
         $livreur = $user->livreur;
@@ -112,6 +114,72 @@ class LivreurLivraisonController extends Controller
             abort(403, "Aucun profil livreur associé à votre compte.");
         }
 
+        return $livreur;
+    }
+
+    /**
+     * Vérifie que la livraison appartient bien au livreur
+     */
+    private function checkLivreurOwnership($livraison, $livreurId)
+    {
+        if ($livraison->livreur_id !== $livreurId) {
+            abort(403, "Cette livraison ne vous appartient pas.");
+        }
+    }
+
+    /**
+     * Tableau de bord - Affiche les statistiques + livraisons du jour
+     */
+    public function dashboard(Request $request)
+    {
+        $livreur = $this->getLivreurOrFail();
+        $periode = $request->input('periode', 'mois');
+
+        [$start, $end, $periodeLabel] = $this->getPeriodeDates($periode);
+        $statistiques = $this->getStatistiques($livreur->id, $start, $end);
+
+        // Récupérer les livraisons du jour
+        $aujourdhui = now()->toDateString();
+        $livraisonsDuJour = livraison_domicile::with('colis')
+            ->where('livreur_id', $livreur->id)
+            ->whereDate('date', $aujourdhui)
+            ->whereIn('etat', ['ASSIGNEE', 'EN_COURS'])
+            ->orderBy('date')
+            ->take(5)
+            ->get();
+
+        return view('livreur.dashboard', array_merge(
+            [
+                'periode' => $periodeLabel,
+                'livraisonsDuJour' => $livraisonsDuJour,
+            ],
+            $statistiques
+        ));
+    }
+
+    /**
+     * Voir les statistiques (version améliorée avec graphiques)
+     */
+    public function statistiques(Request $request)
+    {
+        $livreur = $this->getLivreurOrFail();
+        $periode = $request->input('periode', 'mois');
+
+        [$start, $end, $periodeLabel] = $this->getPeriodeDates($periode);
+        $statistiques = $this->getStatistiques($livreur->id, $start, $end);
+
+        return view('livreur.statistiques.index', array_merge(
+            ['periode' => $periodeLabel],
+            $statistiques
+        ));
+    }
+
+    /**
+     * Tournée du jour
+     */
+    public function duJour()
+    {
+        $livreur = $this->getLivreurOrFail();
         $aujourdhui = now()->toDateString();
 
         $livraisons = livraison_domicile::with('colis')
@@ -123,19 +191,16 @@ class LivreurLivraisonController extends Controller
 
         return view('livreur.livraisons.du-jour', [
             'livraisons' => $livraisons,
-            'date'       => $aujourdhui,
+            'date' => $aujourdhui,
         ]);
     }
 
-    // Livraisons en cours (tous jours confondus)
+    /**
+     * Livraisons en cours (tous jours confondus)
+     */
     public function enCours()
     {
-        $user = Auth::user();
-        $livreur = $user->livreur;
-
-        if (!$livreur) {
-            abort(403, "Aucun profil livreur associé à votre compte.");
-        }
+        $livreur = $this->getLivreurOrFail();
 
         $livraisons = livraison_domicile::with('colis')
             ->where('livreur_id', $livreur->id)
@@ -148,15 +213,12 @@ class LivreurLivraisonController extends Controller
         ]);
     }
 
-    // Historique
+    /**
+     * Historique
+     */
     public function historique()
     {
-        $user = Auth::user();
-        $livreur = $user->livreur;
-
-        if (!$livreur) {
-            abort(403, "Aucun profil livreur associé à votre compte.");
-        }
+        $livreur = $this->getLivreurOrFail();
 
         $livraisons = livraison_domicile::with('colis')
             ->where('livreur_id', $livreur->id)
@@ -169,15 +231,13 @@ class LivreurLivraisonController extends Controller
         ]);
     }
 
-    // Détail d'une livraison
+    /**
+     * Détail d'une livraison
+     */
     public function show(livraison_domicile $livraison)
     {
-        $user = Auth::user();
-        $livreur = $user->livreur;
-
-        if (!$livreur || $livraison->livreur_id !== $livreur->id) {
-            abort(403, "Cette livraison ne vous appartient pas.");
-        }
+        $livreur = $this->getLivreurOrFail();
+        $this->checkLivreurOwnership($livraison, $livreur->id);
 
         $livraison->load('colis');
 
@@ -186,78 +246,79 @@ class LivreurLivraisonController extends Controller
         ]);
     }
 
-    // Marquer comme livrée
-    public function marquerLivree(Request $request, livraison_domicile $livraison)
-    {
-        if ($livraison->etat === 'ECHEC') {
-            return back()->with('error', "Cette livraison est déjà marquée en échec. Impossible d'encaisser.");
+    /**
+     * Marquer comme livrée
+     */
+        public function marquerLivree(Request $request, livraison_domicile $livraison)
+{
+    $livreur = $this->getLivreurOrFail();
+    $this->checkLivreurOwnership($livraison, $livreur->id);
+
+    if ($livraison->etat === 'ECHEC') {
+        return back()->with('error', "Cette livraison est déjà marquée en échec. Impossible d'encaisser.");
+    }
+
+    if (!in_array($livraison->etat, ['ASSIGNEE', 'EN_COURS'])) {
+        return back()->with('error', "Cette livraison n'est pas en cours.");
+    }
+
+    $colis = $livraison->colis;
+    $montantEncaisse = 0; // Initialisation
+
+    // Paiement à la réception si NON_PAYE
+    if ($colis->modePaiement === 'RECEPTION' && $colis->statuPaiement === 'NON_PAYE') {
+        $data = $request->validate([
+            'montant_encaisse' => ['required', 'integer', 'min:0'],
+        ]);
+
+        if ($data['montant_encaisse'] < $colis->montant) {
+            return back()->with('error', "Le montant encaissé est inférieur au montant dû ({$colis->montant} F CFA).");
         }
 
-        $user = Auth::user();
-        $livreur = $user->livreur;
+        $montantEncaisse = $data['montant_encaisse'];
 
-        if (!$livreur || $livraison->livreur_id !== $livreur->id) {
-            abort(403, "Cette livraison ne vous appartient pas.");
-        }
-
-        if (!in_array($livraison->etat, ['ASSIGNEE', 'EN_COURS'])) {
-            return back()->with('error', "Cette livraison n'est pas en cours.");
-        }
-
-        $colis = $livraison->colis;
-
-        // Paiement à la réception si NON_PAYE...
-        if ($colis->modePaiement === 'RECEPTION' && $colis->statuPaiement === 'NON_PAYE') {
-            $data = $request->validate([
-                'montant_encaisse' => ['required', 'integer', 'min:0'],
-            ]);
-
-            if ($data['montant_encaisse'] < $colis->montant) {
-                return back()->with('error', "Le montant encaissé est inférieur au montant dû ({$colis->montant} F CFA).");
-            }
-
-            // Créer l'enregistrement de paiement
-            paiement::create([
-                'coli_id'       => $colis->id,
-                'agent_post_id' => null,
-                'livreur_id'    => $livreur->id,
-                'montant'       => $data['montant_encaisse'],
-                'moyenPaiement' => 'LIQUIDE',
-                'typePaiement'  => 'A_LA_LIVRAISON',
-                'datePaiement'  => Carbon::today()->toDateString(),
-            ]);
-
-            $livraison->update([
-                'montant_encaisse' => $data['montant_encaisse'],
-                'date_paiement'    => now(),
-            ]);
-
-            $colis->update([
-                'statuPaiement' => 'PAYE',
-            ]);
-        }
-
-        $livraison->update([
-            'etat'       => 'LIVRE',
-            'motifEchec' => '',
+        // Créer l'enregistrement de paiement
+        paiement::create([
+            'coli_id' => $colis->id,
+            'agent_post_id' => null,
+            'livreur_id' => $livreur->id,
+            'montant' => $montantEncaisse,
+            'moyenPaiement' => 'LIQUIDE',
+            'typePaiement' => 'A_LA_LIVRAISON',
+            'datePaiement' => Carbon::today()->toDateString(),
         ]);
 
         $colis->update([
-            'statuCourant' => 'LIVRE_DOMICILE',
+            'statuPaiement' => 'PAYE',
         ]);
-
-        return back()->with('success', "Livraison marquée comme livrée.");
+    } else {
+        // Si c'est déjà payé (PREPAYE) ou si c'est un autre mode de paiement
+        // On utilise le montant du colis comme montant encaissé
+        $montantEncaisse = $colis->montant ?? 0;
     }
 
-    // Marquer comme échec
+    // Mise à jour de la livraison avec le montant encaissé
+    $livraison->update([
+        'etat' => 'LIVRE',
+        'motifEchec' => '',
+        'montant_encaisse' => $montantEncaisse, // Important : on met à jour ce champ
+        'date_paiement' => now(),
+    ]);
+
+    $colis->update([
+        'statuCourant' => 'LIVRE_DOMICILE',
+    ]);
+
+    return back()->with('success', "Livraison marquée comme livrée.");
+}
+
+    /**
+     * Marquer comme échec
+     */
     public function marquerEchec(Request $request, livraison_domicile $livraison)
     {
-        $user = Auth::user();
-        $livreur = $user->livreur;
-
-        if (!$livreur || $livraison->livreur_id !== $livreur->id) {
-            abort(403, "Cette livraison ne vous appartient pas.");
-        }
+        $livreur = $this->getLivreurOrFail();
+        $this->checkLivreurOwnership($livraison, $livreur->id);
 
         if (!in_array($livraison->etat, ['ASSIGNEE', 'EN_COURS'])) {
             return back()->with('error', "Cette livraison n'est pas en cours.");
@@ -270,13 +331,14 @@ class LivreurLivraisonController extends Controller
         $colis = $livraison->colis;
 
         if ($colis->modePaiement === 'RECEPTION' && $colis->statuPaiement === 'NON_PAYE') {
-            $livraison->montant_encaisse = 0;
-            $livraison->date_paiement    = null;
-            $livraison->save();
+            $livraison->update([
+                'montant_encaisse' => 0,
+                'date_paiement' => null,
+            ]);
         }
 
         $livraison->update([
-            'etat'       => 'ECHEC',
+            'etat' => 'ECHEC',
             'motifEchec' => $data['motifEchec'],
         ]);
 
@@ -287,7 +349,9 @@ class LivreurLivraisonController extends Controller
         return back()->with('success', "Livraison marquée en échec. Aucun paiement n'a été enregistré.");
     }
 
-    // Rechercher un colis pour un livreur
+    /**
+     * Rechercher un colis pour un livreur
+     */
     public function formRecherche()
     {
         return view('livreur.colis.recherche');
@@ -295,12 +359,7 @@ class LivreurLivraisonController extends Controller
 
     public function rechercher(Request $request)
     {
-        $user = Auth::user();
-        $livreur = $user->livreur;
-
-        if (!$livreur) {
-            abort(403, "Aucun profil livreur associé à votre compte.");
-        }
+        $livreur = $this->getLivreurOrFail();
 
         $data = $request->validate([
             'reference' => ['required', 'string'],
@@ -321,7 +380,7 @@ class LivreurLivraisonController extends Controller
 
         return view('livreur.colis.resultat', [
             'livraison' => $livraison,
-            'colis'     => $livraison->colis,
+            'colis' => $livraison->colis,
         ]);
     }
 }

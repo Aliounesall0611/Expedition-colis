@@ -244,9 +244,10 @@
 
                                                     @if($colis->modePaiement === 'RECEPTION' && $colis->statuPaiement === 'NON_PAYE')
                                                         <button type="button"
-                                                                class="btn btn-sm btn-outline-success"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#livrerModal{{ $livraison->id }}"
+                                                                class="btn btn-sm btn-outline-success open-livrer-modal"
+                                                                data-livraison-id="{{ $livraison->id }}"
+                                                                data-livraison-ref="{{ $colis->reference }}"
+                                                                data-montant="{{ $colis->montant }}"
                                                                 title="Livrer avec encaissement">
                                                             <i class="fas fa-money-bill-wave"></i>
                                                         </button>
@@ -262,97 +263,15 @@
                                                     @endif
 
                                                     <button type="button"
-                                                            class="btn btn-sm btn-outline-danger"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#echecModal{{ $livraison->id }}"
+                                                            class="btn btn-sm btn-outline-danger open-echec-modal"
+                                                            data-livraison-id="{{ $livraison->id }}"
+                                                            data-livraison-ref="{{ $colis->reference ?? 'N/A' }}"
                                                             title="Marquer comme échec">
                                                         <i class="fas fa-times-circle"></i>
                                                     </button>
                                                 </div>
                                             </td>
                                         </tr>
-
-                                        {{-- Modal pour encaissement + livraison --}}
-                                        @if($colis->modePaiement === 'RECEPTION' && $colis->statuPaiement === 'NON_PAYE')
-                                        <div class="modal fade" id="livrerModal{{ $livraison->id }}" tabindex="-1" aria-hidden="true">
-                                            <div class="modal-dialog modal-dialog-centered">
-                                                <div class="modal-content border-0 shadow-lg">
-                                                    <form action="{{ route('livreur.livraisons.livree', $livraison) }}" method="POST">
-                                                        @csrf
-                                                        <div class="modal-header" style="background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%);">
-                                                            <h5 class="modal-title text-white">
-                                                                <i class="fas fa-money-bill-wave me-2"></i>Encaissement et livraison
-                                                            </h5>
-                                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                                        </div>
-                                                        <div class="modal-body p-4">
-                                                            <div class="mb-3">
-                                                                <label class="form-label fw-semibold">Référence colis</label>
-                                                                <input type="text" class="form-control" value="{{ $colis->reference }}" disabled>
-                                                            </div>
-                                                            <div class="mb-3">
-                                                                <label class="form-label fw-semibold">Montant à encaisser (F CFA)</label>
-                                                                <div class="input-group">
-                                                                    <span class="input-group-text" style="background: #ffd078; color: #2c1a0a;">
-                                                                        <i class="fas fa-money-bill-wave"></i>
-                                                                    </span>
-                                                                    <input type="number"
-                                                                           name="montant_encaisse"
-                                                                           class="form-control"
-                                                                           min="{{ $colis->montant }}"
-                                                                           value="{{ $colis->montant }}"
-                                                                           required>
-                                                                </div>
-                                                                <small class="text-muted">Le montant minimum est de {{ number_format($colis->montant, 0, ',', ' ') }} FCFA</small>
-                                                            </div>
-                                                        </div>
-                                                        <div class="modal-footer">
-                                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-                                                            <button type="submit" class="btn" style="background: #28a745; color: white;">
-                                                                <i class="fas fa-check-circle me-1"></i>Confirmer livraison
-                                                            </button>
-                                                        </div>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        @endif
-
-                                        {{-- Modal pour motif d'échec --}}
-                                        <div class="modal fade" id="echecModal{{ $livraison->id }}" tabindex="-1" aria-hidden="true">
-                                            <div class="modal-dialog modal-dialog-centered">
-                                                <div class="modal-content border-0 shadow-lg">
-                                                    <form action="{{ route('livreur.livraisons.echec', $livraison) }}" method="POST">
-                                                        @csrf
-                                                        <div class="modal-header" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);">
-                                                            <h5 class="modal-title text-white">
-                                                                <i class="fas fa-exclamation-triangle me-2"></i>Motif de l'échec
-                                                            </h5>
-                                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                                        </div>
-                                                        <div class="modal-body p-4">
-                                                            <div class="mb-3">
-                                                                <label class="form-label fw-semibold">
-                                                                    <i class="fas fa-comment me-1" style="color: #dc3545;"></i>
-                                                                    Description du motif *
-                                                                </label>
-                                                                <textarea name="motifEchec"
-                                                                          class="form-control"
-                                                                          rows="4"
-                                                                          required
-                                                                          placeholder="Ex: Adresse introuvable, Client absent, Refus du client..."></textarea>
-                                                            </div>
-                                                        </div>
-                                                        <div class="modal-footer">
-                                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-                                                            <button type="submit" class="btn" style="background: #dc3545; color: white;">
-                                                                <i class="fas fa-paper-plane me-1"></i>Confirmer l'échec
-                                                            </button>
-                                                        </div>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                        </div>
                                     @endforeach
                                 </tbody>
                             </table>
@@ -362,6 +281,95 @@
             </div>
         </div>
     @endif
+</div>
+
+{{-- Modal unique pour l'encaissement + livraison --}}
+<div class="modal fade" id="livrerModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <form id="livrerForm" action="" method="POST">
+                @csrf
+                <div class="modal-header" style="background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%);">
+                    <h5 class="modal-title text-white">
+                        <i class="fas fa-money-bill-wave me-2"></i>Encaissement et livraison
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Référence colis</label>
+                        <input type="text" class="form-control" id="livrerRef" disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Montant à encaisser (F CFA)</label>
+                        <div class="input-group">
+                            <span class="input-group-text" style="background: #ffd078; color: #2c1a0a;">
+                                <i class="fas fa-money-bill-wave"></i>
+                            </span>
+                            <input type="number"
+                                   name="montant_encaisse"
+                                   id="livrerMontant"
+                                   class="form-control"
+                                   required>
+                        </div>
+                        <small class="text-muted" id="livrerMontantMin">Le montant minimum est de 0 FCFA</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn" style="background: #28a745; color: white;" id="confirmLivrerBtn">
+                        <i class="fas fa-check-circle me-1"></i>Confirmer livraison
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Modal unique pour l'échec --}}
+<div class="modal fade" id="echecModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <form id="echecForm" action="" method="POST">
+                @csrf
+                <div class="modal-header" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);">
+                    <h5 class="modal-title text-white">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Motif de l'échec
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Livraison : <strong id="echecRef">-</strong>
+                        </div>
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-comment me-1" style="color: #dc3545;"></i>
+                            Description du motif *
+                        </label>
+                        <textarea name="motifEchec"
+                                  id="echecMotif"
+                                  class="form-control"
+                                  rows="4"
+                                  required
+                                  placeholder="Ex: Adresse introuvable, Client absent, Refus du client..."></textarea>
+                        <div class="invalid-feedback">
+                            Veuillez saisir un motif d'échec.
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Annuler
+                    </button>
+                    <button type="submit" class="btn" style="background: #dc3545; color: white;" id="confirmEchecBtn">
+                        <i class="fas fa-paper-plane me-1"></i>Confirmer l'échec
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 <style>
@@ -398,6 +406,54 @@
         box-shadow: 0 0 0 0.2rem rgba(255, 208, 120, 0.25);
     }
 
+    /* Éliminer le clignotement */
+    .modal.fade {
+        transition: none !important;
+    }
+
+    .modal.fade .modal-dialog {
+        transition: none !important;
+    }
+
+    .modal.fade.show {
+        opacity: 1;
+    }
+
+    .modal.fade.show .modal-dialog {
+        transform: translateY(0);
+    }
+
+    .modal.fade:not(.show) {
+        opacity: 0;
+    }
+
+    .modal.fade:not(.show) .modal-dialog {
+        transform: translateY(-50px);
+    }
+
+    .modal-backdrop.fade {
+        transition: none !important;
+    }
+
+    .modal-backdrop {
+        background-color: rgba(0, 0, 0, 0.5);
+    }
+
+    .modal.show .modal-dialog {
+        transform: none !important;
+    }
+
+    .modal-open {
+        overflow: hidden !important;
+        padding-right: 0 !important;
+    }
+
+    body.modal-open {
+        overflow: hidden !important;
+        position: fixed;
+        width: 100%;
+    }
+
     @media (max-width: 768px) {
         .container-fluid {
             padding: 1rem !important;
@@ -419,25 +475,169 @@
 </style>
 
 <script>
-    // Recherche dynamique
-    document.addEventListener('DOMContentLoaded', function() {
-        const searchInput = document.getElementById('searchInput');
-        const tableRows = document.querySelectorAll('#livraisonsTable tbody tr');
+document.addEventListener('DOMContentLoaded', function() {
+    // --- Modal Livraison ---
+    const livrerModalElement = document.getElementById('livrerModal');
+    const livrerForm = document.getElementById('livrerForm');
+    const livrerRef = document.getElementById('livrerRef');
+    const livrerMontant = document.getElementById('livrerMontant');
+    const livrerMontantMin = document.getElementById('livrerMontantMin');
 
-        if (searchInput) {
-            searchInput.addEventListener('keyup', function() {
-                const searchTerm = this.value.toLowerCase();
+    // Ouvrir modal de livraison
+    document.querySelectorAll('.open-livrer-modal').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
 
-                tableRows.forEach(row => {
-                    const searchData = row.getAttribute('data-search');
-                    if (searchData && searchData.includes(searchTerm)) {
-                        row.style.display = '';
-                    } else {
-                        row.style.display = 'none';
-                    }
-                });
+            const livraisonId = this.dataset.livraisonId;
+            const ref = this.dataset.livraisonRef;
+            const montant = this.dataset.montant;
+
+            // Mettre à jour le formulaire
+            livrerForm.action = `/livreur/livraisons/${livraisonId}/livree`;
+
+            // Mettre à jour les champs
+            livrerRef.value = ref;
+            livrerMontant.value = montant;
+            livrerMontant.min = montant;
+            livrerMontantMin.textContent = `Le montant minimum est de ${parseInt(montant).toLocaleString()} FCFA`;
+
+            // Réinitialiser
+            livrerMontant.classList.remove('is-invalid');
+
+            // Ouvrir le modal
+            const modal = new bootstrap.Modal(livrerModalElement, {
+                backdrop: 'static',
+                keyboard: false
             });
+            modal.show();
+        });
+    });
+
+    // Validation du formulaire de livraison
+    livrerForm.addEventListener('submit', function(e) {
+        const montant = parseInt(livrerMontant.value);
+        const min = parseInt(livrerMontant.min);
+
+        if (!livrerMontant.value || isNaN(montant) || montant < min) {
+            e.preventDefault();
+            livrerMontant.classList.add('is-invalid');
+            livrerMontant.focus();
+            return false;
+        }
+
+        const submitBtn = document.getElementById('confirmLivrerBtn');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Traitement...';
+    });
+
+    // --- Modal Échec ---
+    const echecModalElement = document.getElementById('echecModal');
+    const echecForm = document.getElementById('echecForm');
+    const echecRef = document.getElementById('echecRef');
+    const echecMotif = document.getElementById('echecMotif');
+
+    // Ouvrir modal d'échec
+    document.querySelectorAll('.open-echec-modal').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+
+            const livraisonId = this.dataset.livraisonId;
+            const ref = this.dataset.livraisonRef;
+
+            // Mettre à jour le formulaire
+            echecForm.action = `/livreur/livraisons/${livraisonId}/echec`;
+
+            // Mettre à jour la référence
+            echecRef.textContent = ref;
+
+            // Réinitialiser
+            echecMotif.value = '';
+            echecMotif.classList.remove('is-invalid');
+
+            // Ouvrir le modal
+            const modal = new bootstrap.Modal(echecModalElement, {
+                backdrop: 'static',
+                keyboard: false
+            });
+            modal.show();
+        });
+    });
+
+    // Validation du formulaire d'échec
+    echecForm.addEventListener('submit', function(e) {
+        if (!echecMotif.value.trim()) {
+            e.preventDefault();
+            echecMotif.classList.add('is-invalid');
+            echecMotif.focus();
+            return false;
+        }
+
+        const submitBtn = document.getElementById('confirmEchecBtn');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Traitement...';
+    });
+
+    // Supprimer les erreurs lors de la saisie
+    livrerMontant.addEventListener('input', function() {
+        if (this.value && parseInt(this.value) >= parseInt(this.min)) {
+            this.classList.remove('is-invalid');
         }
     });
+
+    echecMotif.addEventListener('input', function() {
+        if (this.value.trim()) {
+            this.classList.remove('is-invalid');
+        }
+    });
+
+    // Nettoyage des modals
+    function resetModals() {
+        // Réinitialiser le formulaire de livraison
+        livrerForm.reset();
+        livrerMontant.classList.remove('is-invalid');
+
+        // Réinitialiser le formulaire d'échec
+        echecForm.reset();
+        echecMotif.classList.remove('is-invalid');
+
+        // Réactiver les boutons
+        document.getElementById('confirmLivrerBtn').disabled = false;
+        document.getElementById('confirmLivrerBtn').innerHTML = '<i class="fas fa-check-circle me-1"></i>Confirmer livraison';
+        document.getElementById('confirmEchecBtn').disabled = false;
+        document.getElementById('confirmEchecBtn').innerHTML = '<i class="fas fa-paper-plane me-1"></i>Confirmer l\'échec';
+    }
+
+    livrerModalElement.addEventListener('hidden.bs.modal', resetModals);
+    echecModalElement.addEventListener('hidden.bs.modal', resetModals);
+
+    // Nettoyer lors du changement de page
+    window.addEventListener('beforeunload', function() {
+        if (bootstrap.Modal.getInstance(livrerModalElement)) {
+            bootstrap.Modal.getInstance(livrerModalElement).hide();
+        }
+        if (bootstrap.Modal.getInstance(echecModalElement)) {
+            bootstrap.Modal.getInstance(echecModalElement).hide();
+        }
+    });
+
+    // Recherche dynamique
+    const searchInput = document.getElementById('searchInput');
+    const tableRows = document.querySelectorAll('#livraisonsTable tbody tr');
+
+    if (searchInput) {
+        searchInput.addEventListener('keyup', function() {
+            const searchTerm = this.value.toLowerCase();
+
+            tableRows.forEach(row => {
+                const searchData = row.getAttribute('data-search');
+                if (searchData && searchData.includes(searchTerm)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
+});
 </script>
 @endsection

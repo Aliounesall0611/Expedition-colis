@@ -22,35 +22,57 @@ class livraison_domicile extends Model
         'date',
     ];
 
-    /**
-     * Accesseur pour le libellé lisible de l'état
-     */
-    public function getEtatLabelAttribute()
-    {
-        return match ($this->etat) {
-            'EN_ATTENTE_AFFECTATION' => '⏳ En attente d\'affectation',
-            'ASSIGNEE' => '📋 Assignée',
-            'EN_COURS' => '🚚 En cours de livraison',
-            'LIVRE' => '✅ Livrée',
-            'ECHEC' => '❌ Échec de livraison',
-            default => $this->etat,
-        };
-    }
+/**
+ * Liste des états avec leurs libellés
+ */
+public static function getEtatsListe()
+{
+    return [
+        'EN_ATTENTE_AFFECTATION' => 'En attente d\'affectation',
+        'ASSIGNEE' => 'Assignée',
+        'EN_COURS' => 'En cours de livraison',
+        'LIVRE' => 'Livrée avec succès',
+        'ECHEC' => 'Échec de livraison',
+    ];
+}
 
-    /**
-     * Accesseur pour le libellé lisible avec badge
-     */
-    public function getEtatBadgeAttribute()
-    {
-        return match ($this->etat) {
-            'EN_ATTENTE_AFFECTATION' => '<span class="badge bg-secondary"><i class="fas fa-clock me-1"></i>En attente d\'affectation</span>',
-            'ASSIGNEE' => '<span class="badge bg-primary"><i class="fas fa-check-circle me-1"></i>Assignée</span>',
-            'EN_COURS' => '<span class="badge bg-info"><i class="fas fa-truck me-1"></i>En cours</span>',
-            'LIVRE' => '<span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Livrée</span>',
-            'ECHEC' => '<span class="badge bg-danger"><i class="fas fa-times-circle me-1"></i>Échec</span>',
-            default => '<span class="badge bg-secondary">' . $this->etat . '</span>',
-        };
-    }
+/**
+ * Obtenir le libellé d'un état
+ */
+public static function getEtatLibelle($etat)
+{
+    return self::getEtatsListe()[$etat] ?? $etat;
+}
+
+/**
+ * Obtenir la couleur d'un état
+ */
+public static function getEtatCouleur($etat)
+{
+    return match ($etat) {
+        'EN_ATTENTE_AFFECTATION' => 'secondary',
+        'ASSIGNEE' => 'primary',
+        'EN_COURS' => 'info',
+        'LIVRE' => 'success',
+        'ECHEC' => 'danger',
+        default => 'secondary'
+    };
+}
+
+/**
+ * Obtenir l'icône d'un état
+ */
+public static function getEtatIcone($etat)
+{
+    return match ($etat) {
+        'EN_ATTENTE_AFFECTATION' => 'fa-clock',
+        'ASSIGNEE' => 'fa-check-circle',
+        'EN_COURS' => 'fa-truck',
+        'LIVRE' => 'fa-check-circle',
+        'ECHEC' => 'fa-times-circle',
+        default => 'fa-circle'
+    };
+}
 
     public function colis(){
         return $this->belongsTo(coli::class,'coli_id','id');

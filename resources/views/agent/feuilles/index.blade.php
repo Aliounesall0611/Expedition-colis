@@ -17,10 +17,10 @@
                                     <i class="fas fa-sack-dollar fa-2x"></i>
                                 </div>
                                 <div>
-                                    <h1 class="h3 mb-1 fw-bold">Mes sacs / feuilles de route</h1>
+                                    <h1 class="h3 mb-1 fw-bold">Mes sacs de colis</h1>
                                     <p class="mb-0 opacity-75">
                                         <i class="fas fa-building me-1"></i>
-                                        Bureau d'origine : <strong>{{ $bureau->nom }}</strong>
+                                        Bureau : <strong>{{ $bureau->nom }}</strong>
                                     </p>
                                 </div>
                             </div>
@@ -77,41 +77,37 @@
                     </div>
                     <h6 class="text-muted text-uppercase small mb-2">Total des sacs</h6>
                     <h3 class="fw-bold mb-0">{{ $feuilles->count() }}</h3>
-                    <small class="text-muted">Sacs créés depuis votre bureau</small>
+                    <small class="text-muted">Sacs créés et reçus</small>
                 </div>
             </div>
         </div>
 
         <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #28a745;">
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between mb-3">
-                        <div class="rounded p-3" style="background: rgba(255, 208, 120, 0.15);">
-                            <i class="fas fa-truck fa-2x" style="color: #ffd078;"></i>
+                        <div class="rounded p-3" style="background: rgba(40, 167, 69, 0.15);">
+                            <i class="fas fa-arrow-up fa-2x text-success"></i>
                         </div>
                     </div>
-                    <h6 class="text-muted text-uppercase small mb-2">En cours</h6>
-                    <h3 class="fw-bold mb-0">
-                        {{ $feuilles->filter(fn($f) => $f->etat === 'EN_COURS')->count() }}
-                    </h3>
-                    <small class="text-muted">Sacs en transit</small>
+                    <h6 class="text-muted text-uppercase small mb-2">Sacs créés</h6>
+                    <h3 class="fw-bold mb-0 text-success">{{ $sacsCrees ?? 0 }}</h3>
+                    <small class="text-muted">Depuis votre bureau</small>
                 </div>
             </div>
         </div>
 
         <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #0dcaf0;">
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between mb-3">
-                        <div class="rounded p-3" style="background: rgba(255, 208, 120, 0.15);">
-                            <i class="fas fa-check-circle fa-2x" style="color: #ffd078;"></i>
+                        <div class="rounded p-3" style="background: rgba(13, 202, 240, 0.15);">
+                            <i class="fas fa-arrow-down fa-2x text-info"></i>
                         </div>
                     </div>
-                    <h6 class="text-muted text-uppercase small mb-2">Arrivés</h6>
-                    <h3 class="fw-bold mb-0">
-                        {{ $feuilles->filter(fn($f) => $f->etat === 'ARRIVE')->count() }}
-                    </h3>
-                    <small class="text-muted">Sacs réceptionnés</small>
+                    <h6 class="text-muted text-uppercase small mb-2">Sacs reçus</h6>
+                    <h3 class="fw-bold mb-0 text-info">{{ $sacsRecus ?? 0 }}</h3>
+                    <small class="text-muted">Réceptionnés à votre bureau</small>
                 </div>
             </div>
         </div>
@@ -127,6 +123,14 @@
                             <h6 class="text-uppercase mb-0" style="color: #b8860b;">
                                 <i class="fas fa-history me-2"></i>Historique des sacs
                             </h6>
+                            <small class="text-muted">
+                                <span class="badge bg-light text-dark me-1">
+                                    <i class="fas fa-arrow-up text-success me-1"></i>Créés: {{ $sacsCrees ?? 0 }}
+                                </span>
+                                <span class="badge bg-light text-dark">
+                                    <i class="fas fa-arrow-down text-info me-1"></i>Reçus: {{ $sacsRecus ?? 0 }}
+                                </span>
+                            </small>
                         </div>
                         <div class="d-flex align-items-center gap-3">
                             <div class="input-group input-group-sm" style="width: 250px;">
@@ -148,7 +152,9 @@
                             <thead class="table-light">
                                 <tr>
                                     <th class="small text-uppercase">Référence</th>
+                                    <th class="small text-uppercase">Type</th>
                                     <th class="small text-uppercase">Date</th>
+                                    <th class="small text-uppercase">Bureau départ</th>
                                     <th class="small text-uppercase">Bureau destination</th>
                                     <th class="small text-uppercase">Convoyeur</th>
                                     <th class="small text-uppercase">État</th>
@@ -160,28 +166,47 @@
                                     @php
                                         $etat = $f->etat;
                                         $badgeClass = match ($etat) {
-                                            'EN_PREPARATION' => 'bg-secondary',
+                                            'EN_PREPARATION', 'PANIFIER' => 'bg-secondary',
                                             'EN_COURS'       => 'bg-info',
-                                            'ARRIVE'         => 'bg-success',
+                                            'ARRIVE', 'TERMINER'         => 'bg-success',
                                             'ANNULE'         => 'bg-danger',
                                             default          => 'bg-light text-dark',
                                         };
                                         $badgeIcon = match ($etat) {
-                                            'EN_PREPARATION' => 'fa-clock',
+                                            'EN_PREPARATION', 'PANIFIER' => 'fa-clock',
                                             'EN_COURS'       => 'fa-truck',
-                                            'ARRIVE'         => 'fa-check-circle',
+                                            'ARRIVE', 'TERMINER'         => 'fa-check-circle',
                                             'ANNULE'         => 'fa-ban',
                                             default          => 'fa-circle',
                                         };
+
+                                        // Déterminer si le sac a été créé ou reçu par ce bureau
+                                        $estCree = $f->bureau_depart_id == $bureau->id;
+                                        $estRecu = $f->bureau_arrivee_id == $bureau->id;
+
+                                        $typeLabel = $estCree ? 'Créé' : 'Reçu';
+                                        $typeColor = $estCree ? 'success' : 'info';
                                     @endphp
                                     <tr class="sac-row" data-reference="{{ strtolower($f->reference) }}">
                                         <td class="fw-semibold">
                                             <i class="fas fa-box me-2" style="color: #ffd078;"></i>
                                             {{ $f->reference }}
                                         </td>
+                                        <td>
+                                            <span class="badge bg-{{ $typeColor }}-subtle text-{{ $typeColor }} border border-{{ $typeColor }}-subtle">
+                                                <i class="fas fa-{{ $estCree ? 'arrow-up' : 'arrow-down' }} me-1"></i>
+                                                {{ $typeLabel }}
+                                            </span>
+                                        </td>
                                         <td class="small">
                                             <i class="far fa-calendar-alt me-1 text-muted"></i>
                                             {{ $f->date ? \Carbon\Carbon::parse($f->date)->format('d/m/Y') : '-' }}
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <i class="fas fa-flag-checkered me-1" style="color: #ffd078;"></i>
+                                                {{ optional($f->bureauDepart)->nom ?? '-' }}
+                                            </div>
                                         </td>
                                         <td>
                                             <div class="d-flex align-items-center">
@@ -190,17 +215,26 @@
                                             </div>
                                         </td>
                                         <td>
-                                            @if($f->convoyeur)
-                                                <div class="d-flex align-items-center">
-                                                    <i class="fas fa-user-circle me-1" style="color: #ffd078;"></i>
-                                                    {{ $f->convoyeur->nom }} {{ $f->convoyeur->prenom ?? '' }}
-                                                </div>
-                                            @else
-                                                <span class="text-muted">
-                                                    <i class="fas fa-user-slash me-1"></i>Non affecté
-                                                </span>
-                                            @endif
-                                        </td>
+    @if($f->convoyeur)
+        <div class="d-flex align-items-center">
+            <div class="rounded-circle bg-light p-1 me-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; border: 2px solid #ffd078;">
+                <i class="fas fa-user text-secondary" style="font-size: 14px;"></i>
+            </div>
+            <div>
+                <span class="fw-semibold small">{{ $f->convoyeur->nom }} {{ $f->convoyeur->prenom ?? '' }}</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-info" style="font-size: 8px; padding: 2px 6px;">
+                        <i class="fas fa-truck me-1" style="font-size: 8px;"></i>Convoyeur
+                    </span>
+                </div>
+            </div>
+        </div>
+    @else
+        <span class="text-muted">
+            <i class="fas fa-user-slash me-1"></i>Non affecté
+        </span>
+    @endif
+</td>
                                         <td>
                                             <span class="badge {{ $badgeClass }} px-2 py-1">
                                                 <i class="fas {{ $badgeIcon }} me-1" style="font-size: 10px;"></i>
@@ -215,10 +249,10 @@
                                     </tr>
                                 @empty
                                     <tr class="empty-row">
-                                        <td colspan="6" class="text-center py-5">
+                                        <td colspan="8" class="text-center py-5">
                                             <i class="fas fa-box-open fa-4x mb-3" style="color: #ffd078;"></i>
-                                            <h5 class="text-muted">Aucun sac créé</h5>
-                                            <p class="text-muted mb-0">Vous n'avez encore créé aucun sac depuis votre bureau.</p>
+                                            <h5 class="text-muted">Aucun sac</h5>
+                                            <p class="text-muted mb-0">Vous n'avez encore créé ou reçu aucun sac.</p>
                                             <a href="{{ route('agent.feuilles.create') }}" class="btn btn-sm mt-3" style="background: #ffd078; color: #2c1a0a;">
                                                 <i class="fas fa-plus-circle me-1"></i>Créer mon premier sac
                                             </a>
@@ -272,6 +306,26 @@
         box-shadow: 0 0 0 0.2rem rgba(255, 208, 120, 0.25);
     }
 
+    /* Couleurs Bootstrap Subtle */
+    .bg-success-subtle {
+        background-color: rgba(40, 167, 69, 0.15) !important;
+    }
+    .bg-info-subtle {
+        background-color: rgba(13, 202, 240, 0.15) !important;
+    }
+    .text-success {
+        color: #28a745 !important;
+    }
+    .text-info {
+        color: #0dcaf0 !important;
+    }
+    .border-success-subtle {
+        border-color: rgba(40, 167, 69, 0.3) !important;
+    }
+    .border-info-subtle {
+        border-color: rgba(13, 202, 240, 0.3) !important;
+    }
+
     @media (max-width: 768px) {
         .container-fluid {
             padding: 1rem !important;
@@ -312,13 +366,12 @@
                 const emptyRow = document.querySelector('.empty-row');
 
                 if (visibleRows.length === sacRows.length && sacRows.length > 0) {
-                    // Aucun résultat trouvé
                     if (!document.querySelector('.no-result-row')) {
                         const tbody = document.querySelector('#sacTable tbody');
                         const noResult = document.createElement('tr');
                         noResult.className = 'no-result-row';
                         noResult.innerHTML = `
-                            <td colspan="6" class="text-center py-4">
+                            <td colspan="8" class="text-center py-4">
                                 <i class="fas fa-search fa-2x mb-2 d-block" style="color: #ffd078;"></i>
                                 <span class="text-muted">Aucun sac trouvé pour "${searchTerm}"</span>
                             </td>

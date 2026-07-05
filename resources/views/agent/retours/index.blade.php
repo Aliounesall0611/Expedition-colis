@@ -73,20 +73,21 @@
             </div>
         </div>
 
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffc107;">
-                <div class="card-body">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <div class="rounded p-3" style="background: rgba(255, 193, 7, 0.15);">
-                            <i class="fas fa-truck fa-2x text-warning"></i>
-                        </div>
-                    </div>
-                    <h6 class="text-muted text-uppercase small mb-2">Retours en cours</h6>
-                    <h3 class="fw-bold mb-0 text-warning">{{ $retoursEnCours->count() }}</h3>
-                    <small class="text-muted">Colis en transit vers l'origine</small>
+        {{-- Retours arrivés --}}
+<div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #17a2b8;">
+        <div class="card-body">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="rounded p-3" style="background: rgba(23, 162, 184, 0.15);">
+                    <i class="fas fa-flag-checkered fa-2x text-info"></i>
                 </div>
             </div>
+            <h6 class="text-muted text-uppercase small mb-2">Retours arrivés</h6>
+            <h3 class="fw-bold mb-0 text-info">{{ $retoursArrives->count() }}</h3>
+            <small class="text-muted">À réceptionner au bureau d'origine</small>
         </div>
+    </div>
+</div>
 
         <div class="col-md-4">
             <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #28a745;">
@@ -241,6 +242,85 @@
             </div>
         </div>
     </div>
+
+    {{-- Retours arrivés au bureau d'origine --}}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 pt-4">
+                <h6 class="text-uppercase mb-0" style="color: #b8860b;">
+                    <i class="fas fa-flag-checkered me-2" style="color: #17a2b8;"></i>
+                    Retours arrivés au bureau d'origine
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="small text-uppercase">Référence</th>
+                                <th class="small text-uppercase">Destinataire original</th>
+                                <th class="small text-uppercase">Bureau de retour</th>
+                                <th class="small text-uppercase">Date initiation</th>
+                                <th class="small text-uppercase">Date arrivée</th>
+                                <th class="text-end small text-uppercase">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($retoursArrives as $c)
+                                <tr>
+                                    <td class="fw-semibold">
+                                        <i class="fas fa-box me-2" style="color: #ffd078;"></i>
+                                        {{ $c->reference }}
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span>{{ $c->destinataire_prenom }} {{ $c->destinataire_nom }}</span>
+                                            <small class="text-muted">
+                                                <i class="fas fa-phone-alt me-1"></i>{{ $c->destinataire_telephone }}
+                                            </small>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-building me-1"></i>
+                                        {{ optional($c->bureauDestinataire)->nom ?? '-' }}
+                                    </td>
+                                    <td>
+                                        <i class="far fa-calendar-alt me-1"></i>
+                                        {{ $c->dateRetourInitie?->format('d/m/Y') ?? '-' }}
+                                    </td>
+                                    <td>
+                                        <i class="far fa-calendar-alt me-1"></i>
+                                        {{ $c->updated_at?->format('d/m/Y') ?? '-' }}
+                                    </td>
+                                    <td class="text-end">
+                                        <form action="{{ route('agent.colis.confirmer-reception-retour', $c) }}"
+                                              method="POST"
+                                              class="d-inline">
+                                            @csrf
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-success"
+                                                    onclick="return confirm('Confirmer la réception définitive de ce colis retourné ?');">
+                                                <i class="fas fa-check-double me-1"></i>Réceptionner
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="text-center py-5">
+                                        <i class="fas fa-check-circle fa-3x mb-2" style="color: #17a2b8;"></i>
+                                        <p class="text-muted mb-0">Aucun retour arrivé à réceptionner</p>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
     {{-- Bouton d'action supplémentaire --}}
     <div class="row">

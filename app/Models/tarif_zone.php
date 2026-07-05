@@ -18,6 +18,6 @@ class tarif_zone extends Model
         return $this->hasMany(Bureau::class);
         }
     public function regles(){
-        return $this->hasMany(regle_tarif::class);
+        return $this->hasMany(regle_tarif::class,'tarif_zone_id');
         }
 }

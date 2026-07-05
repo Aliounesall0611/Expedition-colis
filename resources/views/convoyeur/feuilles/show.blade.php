@@ -25,7 +25,12 @@
                                 </div>
                             </div>
                         </div>
-                        <div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            {{-- BOUTON TÉLÉCHARGER PDF --}}
+                            <a href="{{ route('convoyeur.feuilles.download', $feuille) }}"
+                               class="btn btn-success">
+                                <i class="fas fa-file-pdf me-2"></i>Télécharger PDF
+                            </a>
                             <a href="{{ route('convoyeur.feuilles.index') }}" class="btn btn-light">
                                 <i class="fas fa-arrow-left me-2"></i>Retour à la liste
                             </a>
@@ -138,6 +143,36 @@
                             {{ $feuille->contenu ?: 'Aucune remarque renseignée.' }}
                         </p>
                     </div>
+
+                    {{-- Boutons d'action supplémentaires --}}
+                    <div class="mt-4 pt-3 border-top">
+                        <div class="d-flex gap-2 flex-wrap">
+                            @if($feuille->etat === 'PANIFIER')
+                                <form action="{{ route('convoyeur.feuilles.demarrer', $feuille) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success">
+                                        <i class="fas fa-play me-2"></i>Démarrer le trajet
+                                    </button>
+                                </form>
+                            @endif
+
+                            @if($feuille->etat === 'EN_COURS')
+                                <button type="button"
+                                        class="btn btn-danger open-incident-modal"
+                                        data-feuille-id="{{ $feuille->id }}"
+                                        data-feuille-ref="{{ $feuille->reference }}">
+                                    <i class="fas fa-exclamation-triangle me-2"></i>Signaler un incident
+                                </button>
+
+                                <form action="{{ route('convoyeur.feuilles.terminer', $feuille) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-check-circle me-2"></i>Terminer le trajet
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -161,7 +196,7 @@
                         </div>
                         <div class="text-muted small">
                             <i class="fas fa-weight-hanging me-1" style="color: #ffd078;"></i>
-                            Poids total : {{ $feuille->colis->sum('poids') }} kg
+                            Poids total : {{ number_format($feuille->colis->sum('poids'), 2) }} kg
                         </div>
                     </div>
                 </div>
@@ -182,18 +217,28 @@
                                     @php
                                         $statut = $c->statuCourant;
                                         $statutLabel = match($statut) {
-                                            'LIVRE_BUREAU', 'LIVRE_DOMICILE' => '📦 Livré',
+                                            'LIVRE_BUREAU' => '📦 Livré au bureau',
+                                            'LIVRE_DOMICILE' => '🏠 Livré à domicile',
                                             'EN_EXPEDITION' => '🚚 En transit',
                                             'ENREGISTRE' => '📝 Enregistré',
                                             'ARRIVE_AU_BUREAU_DEST' => '🏢 Arrivé',
-                                            default => $statut ?? 'En attente'
+                                            'PRET_RETRAIT_BUREAU' => '⏳ Prêt retrait',
+                                            'EN_ATTENTE_LIVRAISON_DOM' => '⏳ En attente livraison',
+                                            'EN_LIVRAISON_DOM' => '🚚 En livraison',
+                                            'ECHEC_LIVRAISON_DOM' => '❌ Échec livraison',
+                                            'RETOUR_EN_COURS' => '🔄 Retour en cours',
+                                            'RETOURNE_ORIGINE' => '↩️ Retourné à l\'origine',
+                                            default => $statut ?? '📌 En attente'
                                         };
                                         $statutClass = match($statut) {
                                             'LIVRE_BUREAU', 'LIVRE_DOMICILE' => 'bg-success',
-                                            'EN_EXPEDITION' => 'bg-info',
+                                            'EN_EXPEDITION', 'EN_LIVRAISON_DOM' => 'bg-info',
                                             'ENREGISTRE' => 'bg-secondary',
-                                            'ARRIVE_AU_BUREAU_DEST' => 'bg-primary',
-                                            default => 'bg-warning'
+                                            'ARRIVE_AU_BUREAU_DEST', 'PRET_RETRAIT_BUREAU', 'EN_ATTENTE_LIVRAISON_DOM' => 'bg-warning',
+                                            'ECHEC_LIVRAISON_DOM' => 'bg-danger',
+                                            'RETOUR_EN_COURS' => 'bg-primary',
+                                            'RETOURNE_ORIGINE' => 'bg-secondary',
+                                            default => 'bg-secondary'
                                         };
                                     @endphp
                                     <tr>
@@ -206,7 +251,7 @@
                                         <td class="small">{{ Str::limit($c->contenu, 40) }}</td>
                                         <td>
                                             <span class="badge" style="background: rgba(255, 208, 120, 0.15); color: #b8860b;">
-                                                <i class="fas fa-weight-hanging me-1"></i>{{ $c->poids }} kg
+                                                <i class="fas fa-weight-hanging me-1"></i>{{ number_format($c->poids, 2) }} kg
                                             </span>
                                         </td>
                                         <td>
@@ -235,13 +280,60 @@
                                 <i class="fas fa-info-circle fa-2x me-3" style="color: #ffd078;"></i>
                                 <div class="small">
                                     <strong class="d-block">Récapitulatif</strong>
-                                    {{ $feuille->colis->count() }} colis · Poids total : {{ $feuille->colis->sum('poids') }} kg
+                                    {{ $feuille->colis->count() }} colis · Poids total : {{ number_format($feuille->colis->sum('poids'), 2) }} kg
                                 </div>
                             </div>
                         </div>
                     </div>
                 @endif
             </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal pour signaler un incident (identique à l'index) --}}
+<div class="modal fade" id="incidentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <form id="incidentForm" method="POST">
+                @csrf
+                <div class="modal-header" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);">
+                    <h5 class="modal-title text-white">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Signaler un incident
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Référence de la feuille</label>
+                        <input type="text" id="feuille_reference" class="form-control" disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-comment me-1" style="color: #dc3545;"></i>
+                            Motif de l'incident <span class="text-danger">*</span>
+                        </label>
+                        <textarea name="motif_incident"
+                                  class="form-control"
+                                  rows="4"
+                                  required
+                                  placeholder="Décrivez l'incident rencontré..."></textarea>
+                    </div>
+                    <div class="alert alert-light border" style="background: rgba(220, 53, 69, 0.05);">
+                        <i class="fas fa-info-circle me-1" style="color: #dc3545;"></i>
+                        <small>Ce signalement sera transmis à la direction pour traitement.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Annuler
+                    </button>
+                    <button type="submit" class="btn" style="background: #dc3545; color: white;">
+                        <i class="fas fa-paper-plane me-1"></i>Envoyer le signalement
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -275,6 +367,11 @@
         background-color: rgba(255, 208, 120, 0.05);
     }
 
+    .modal-content {
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
     @media (max-width: 768px) {
         .container-fluid {
             padding: 1rem !important;
@@ -291,6 +388,67 @@
         .badge {
             font-size: 10px;
         }
+
+        .btn-group {
+            flex-direction: column;
+            gap: 5px;
+        }
     }
 </style>
+
+@push('scripts')
+<script>
+    // Gestion du modal d'incident (identique à l'index)
+    document.addEventListener('DOMContentLoaded', function() {
+        const modal = document.getElementById('incidentModal');
+        const form = document.getElementById('incidentForm');
+        const feuilleRefInput = document.getElementById('feuille_reference');
+
+        // Ouvrir le modal
+        document.querySelectorAll('.open-incident-modal').forEach(button => {
+            button.addEventListener('click', function() {
+                const feuilleId = this.getAttribute('data-feuille-id');
+                const feuilleRef = this.getAttribute('data-feuille-ref');
+
+                form.action = `/convoyeur/feuilles/${feuilleId}/signaler-incident`;
+                feuilleRefInput.value = feuilleRef;
+
+                modal.classList.add('show');
+                modal.style.display = 'block';
+                document.body.classList.add('modal-open');
+
+                const backdrop = document.createElement('div');
+                backdrop.className = 'modal-backdrop fade show';
+                document.body.appendChild(backdrop);
+            });
+        });
+
+        // Fermer le modal
+        const closeButtons = modal.querySelectorAll('[data-bs-dismiss="modal"], .btn-close');
+        closeButtons.forEach(btn => {
+            btn.addEventListener('click', function() {
+                modal.classList.remove('show');
+                modal.style.display = 'none';
+                document.body.classList.remove('modal-open');
+
+                const backdrop = document.querySelector('.modal-backdrop');
+                if (backdrop) backdrop.remove();
+
+                form.reset();
+            });
+        });
+
+        // Fermer en cliquant à l'extérieur
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                modal.classList.remove('show');
+                modal.style.display = 'none';
+                document.body.classList.remove('modal-open');
+                const backdrop = document.querySelector('.modal-backdrop');
+                if (backdrop) backdrop.remove();
+            }
+        });
+    });
+</script>
+@endpush
 @endsection

@@ -14,7 +14,7 @@ use App\Models\vehicule;
 use App\Models\paiement;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\Response;
-
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class ColisController extends Controller
 {
@@ -47,22 +47,29 @@ class ColisController extends Controller
     }
 
     /**
-     * Liste des colis pour le bureau de l'agent
+     * Liste des colis pour le bureau de l'agent (envoyés ET reçus)
      */
     public function index(Request $request)
     {
         $user = Auth::user();
         $agentPost = $user->agentPost;
         $bureau = $agentPost?->bureau;
+        $bureauId = $bureau?->id;
 
-        if (!$bureau) {
+        if (!$bureauId) {
             return view('agent.colis.index', [
-                'colis'     => collect(),
                 'hasBureau' => false,
+                'colis' => collect(),
+                'bureau' => null,
+                'colisEnvoyes' => 0,
+                'colisRecus' => 0,
             ]);
         }
 
-        $query = coli::where('bureau_origine_id', $bureau->id);
+        // Construction de la requête pour les colis liés au bureau (origine OU destination)
+        $query = coli::where('bureau_origine_id', $bureauId)
+            ->orWhere('bureau_destinataire_id', $bureauId)
+            ->with(['bureauOrigine', 'bureauDestinataire']);
 
         // Filtre pour les colis à retourner
         if ($request->filter === 'a_retourner') {
@@ -76,15 +83,23 @@ class ColisController extends Controller
                 ->whereBetween('datelimite', [now(), now()->addDays(2)]);
         }
 
-        $colis = $query->latest()->paginate(10);
+        // Récupérer les colis avec pagination
+        $colis = $query->orderBy('dateCreation', 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate(15);
+
+        // Calculer les statistiques séparément
+        $colisEnvoyes = coli::where('bureau_origine_id', $bureauId)->count();
+        $colisRecus = coli::where('bureau_destinataire_id', $bureauId)->count();
 
         return view('agent.colis.index', [
-            'colis'     => $colis,
+            'colis' => $colis,
             'hasBureau' => true,
-            'bureau'    => $bureau,
+            'bureau' => $bureau,
+            'colisEnvoyes' => $colisEnvoyes,
+            'colisRecus' => $colisRecus,
         ]);
     }
-
 
     /**
      * Enregistre un nouveau colis en base
@@ -220,7 +235,8 @@ class ColisController extends Controller
 
         return view('agent.colis.print-label', compact('coli', 'qrCode'));
     }
-   /**
+
+    /**
      * Calcul du montant via AJAX
      */
     public function calculerMontantAjax(Request $request)
@@ -272,7 +288,7 @@ class ColisController extends Controller
         return view('agent.colis.retrait-recherche');
     }
 
- /**
+    /**
      * Rechercher un colis pour retrait
      */
     public function rechercherPourRetrait(Request $request)
@@ -313,7 +329,7 @@ class ColisController extends Controller
         return view('agent.colis.retrait-detail', compact('colis'));
     }
 
-/**
+    /**
      * Confirmer le retrait d'un colis au bureau
      */
     public function retirer(Request $request, coli $colis)
@@ -380,7 +396,7 @@ class ColisController extends Controller
         ]);
     }
 
-/**
+    /**
      * Calculer un tarif simple
      */
     public function calculTarifSimple(Request $request)
@@ -423,14 +439,15 @@ class ColisController extends Controller
         ]);
     }
 
-/**
+    /**
      * Formulaire de tracking
      */
     public function formTracking()
     {
         return view('agent.tracking.form');
     }
- /**
+
+    /**
      * Rechercher un colis pour tracking
      */
     public function trackingRechercher(Request $request)
@@ -479,7 +496,7 @@ class ColisController extends Controller
         ]);
     }
 
-/**
+    /**
      * Formulaire de préparation de livraison
      */
     public function formPreparationLivraison(coli $colis)
@@ -502,7 +519,7 @@ class ColisController extends Controller
         return view('agent.livraison.create', compact('colis', 'livreurs', 'vehicules'));
     }
 
- /**
+    /**
      * Enregistrer une préparation de livraison
      */
     public function storePreparationLivraison(Request $request, coli $colis)
@@ -550,7 +567,7 @@ class ColisController extends Controller
             ->with('success', "La livraison à domicile a été préparée pour le colis {$colis->reference}.");
     }
 
-   /**
+    /**
      * Calcule le prix d'un colis
      */
     private function calculerPrix(Bureau $origine, Bureau $dest, float $poids, string $natureColis): float
@@ -577,11 +594,6 @@ class ColisController extends Controller
     }
 
     /**
-     * Génère une référence unique pour un colis
-     * Format: YNM-<codeInterneDuBureau>-<numéroSéquentiel>
-     * Exemple: YNM-DK-001-0001
-     */
-   /**
      * Génère une référence unique pour un colis
      */
     private function genererReference(Bureau $bureau): string
@@ -667,7 +679,7 @@ class ColisController extends Controller
             ->with('success', 'Colis modifié avec succès.');
     }
 
-   /**
+    /**
      * Supprimer un colis
      */
     public function destroy(coli $coli)
@@ -692,19 +704,48 @@ class ColisController extends Controller
      * Marquer un colis comme prêt pour retrait au bureau
      */
     public function mettrePretRetraitMasse(Request $request)
+    {
+        $user = Auth::user();
+        $agentPost = $user->agentPost;
+        $bureau = $agentPost?->bureau;
+
+        $count = coli::where('bureau_destinataire_id', $bureau->id)
+            ->where('statuCourant', 'ARRIVE_AU_BUREAU_DEST')
+            ->update([
+                'statuCourant' => 'PRET_RETRAIT_BUREAU',
+                'datelimite' => Carbon::now()->addMinutes(1)->toDateString(),
+            ]);
+
+        return back()->with('success', "$count colis mis à disposition au guichet.");
+    }
+
+    /**
+ * Télécharger le reçu du colis en PDF
+ */
+public function downloadRecu(coli $coli)
 {
     $user = Auth::user();
     $agentPost = $user->agentPost;
     $bureau = $agentPost?->bureau;
 
-    $count = coli::where('bureau_destinataire_id', $bureau->id)
-        ->where('statuCourant', 'ARRIVE_AU_BUREAU_DEST')
-        ->update([
-            'statuCourant' => 'PRET_RETRAIT_BUREAU',
-            'datelimite' => Carbon::now()->addMinutes(1)->toDateString(),
-        ]);
+    // Vérifier que l'agent a accès à ce colis
+    if (!$bureau || ($coli->bureau_origine_id !== $bureau->id && $coli->bureau_destinataire_id !== $bureau->id)) {
+        abort(403, 'Vous n\'avez pas accès à ce colis.');
+    }
 
-    return back()->with('success', "$count colis mis à disposition au guichet.");
+    // Générer le QR Code
+    $trackingUrl = route('agent.tracking.rechercher', ['reference' => $coli->reference]);
+    try {
+        $qrCode = base64_encode(QrCode::format('png')->size(150)->generate($trackingUrl));
+    } catch (\Exception $e) {
+        $qrCode = null;
+    }
+
+    // Générer le PDF - AJOUTEZ $qrCode DANS LE compact()
+    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('agent.colis.recu-pdf', compact('coli', 'bureau', 'qrCode'));
+
+    // Télécharger le PDF
+    return $pdf->download('recu-colis-' . $coli->reference . '.pdf');
 }
 
 }

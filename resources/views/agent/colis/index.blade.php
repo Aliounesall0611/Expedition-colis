@@ -40,7 +40,7 @@
                                     <i class="fas fa-boxes fa-2x"></i>
                                 </div>
                                 <div>
-                                    <h1 class="h3 mb-1 fw-bold">Gestion des colis</h1>
+                                    <h1 class="h3 mb-1 fw-bold">Liste des colis</h1>
                                     @isset($bureau)
                                         <p class="mb-0 opacity-75">
                                             <i class="fas fa-building me-1"></i>Bureau : {{ $bureau->nom }}
@@ -76,8 +76,8 @@
                 <div class="card border-0 shadow-sm">
                     <div class="card-body text-center py-5">
                         <i class="fas fa-inbox fa-4x mb-3" style="color: #ffd078;"></i>
-                        <h5 class="text-muted">Aucun colis enregistré</h5>
-                        <p class="text-muted mb-3">Vous n'avez encore enregistré aucun colis pour ce bureau.</p>
+                        <h5 class="text-muted">Aucun colis</h5>
+                        <p class="text-muted mb-3">Aucun colis n'est associé à votre bureau pour le moment.</p>
                         <a href="{{ route('agent.colis.create') }}" class="btn" style="background: #ffd078; color: #2c1a0a;">
                             <i class="fas fa-plus-circle me-2"></i>Enregistrer mon premier colis
                         </a>
@@ -85,15 +85,14 @@
                 </div>
             </div>
         </div>
-    @endif
-
-    @if($hasBureau && $colis->isNotEmpty())
+    @else
         {{-- ALERTE : Colis à mettre en guichet --}}
         @php
-            $nbColisArrives = \App\Models\Coli::where('bureau_destinataire_id', $bureau->id)
-                ->where('statuCourant', 'ARRIVE_AU_BUREAU_DEST')
-                ->whereNull('dateRetourInitie')
-                ->count();
+            $nbColisArrives = $colis->filter(function($c) {
+                return $c->statuCourant === 'ARRIVE_AU_BUREAU_DEST' &&
+                       is_null($c->dateRetourInitie) &&
+                       $c->bureau_destinataire_id == $bureau->id;
+            })->count();
         @endphp
 
         @if($nbColisArrives > 0)
@@ -122,8 +121,74 @@
             </div>
         @endif
 
-        {{-- Cartes statistiques --}}
+       {{-- ALERTE : Retours arrivés au bureau d'origine --}}
+@if(isset($bureau) && $bureau)
+    @php
+        $retoursArrives = $colis->filter(function($c) use ($bureau) {
+            return $c->statuCourant === 'ARRIVE_AU_BUREAU_DEST' &&
+                   !is_null($c->dateRetourInitie) &&
+                   $c->bureau_origine_id == $bureau->id;
+        })->count();
+    @endphp
+
+    @if($retoursArrives > 0)
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="alert alert-warning alert-dismissible fade show border-0 shadow-sm" role="alert">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-undo-alt fa-2x me-3" style="color: #856404;"></i>
+                        <div>
+                            <strong class="d-block">{{ $retoursArrives }} colis de retour arrivés</strong>
+                            <small>Ces colis sont de retour au bureau d'origine et doivent être réceptionnés.</small>
+                        </div>
+                        <div class="ms-auto">
+                            <a href="{{ route('agent.retours.liste') }}" class="btn" style="background: #dc3545; color: white;">
+                                <i class="fas fa-check-double me-1"></i>Voir les retours
+                            </a>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            </div>
+        </div>
+    @endif
+@endif
+
+        @if($retoursArrives > 0)
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="alert alert-warning alert-dismissible fade show border-0 shadow-sm" role="alert">
+                        <div class="d-flex align-items-center">
+                            <i class="fas fa-undo-alt fa-2x me-3" style="color: #dc3545;"></i>
+                            <div>
+                                <strong class="d-block">{{ $retoursArrives }} colis de retour arrivés</strong>
+                                <small>Ces colis sont de retour au bureau d'origine et doivent être réceptionnés.</small>
+                            </div>
+                            <div class="ms-auto">
+                                <a href="{{ route('agent.retours.liste') }}" class="btn" style="background: #dc3545; color: white;">
+                                    <i class="fas fa-check-double me-1"></i>Voir les retours
+                                </a>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Cartes statistiques améliorées --}}
         <div class="row g-4 mb-4">
+            @php
+                // Utiliser les variables passées par le contrôleur
+                $totalColis = $colis->total() ?? $colis->count();
+                $totalMontant = $colis->sum('montant');
+                // Utiliser les stats du contrôleur
+                $colisEnvoyesStats = $colisEnvoyes ?? 0;
+                $colisRecusStats = $colisRecus ?? 0;
+                $colisLivres = $colis->filter(fn($c) => in_array($c->statuCourant, ['LIVRE_BUREAU', 'LIVRE_DOMICILE']))->count();
+                $tauxLivraison = $totalColis > 0 ? round(($colisLivres / $totalColis) * 100) : 0;
+            @endphp
+
             <div class="col-md-6 col-xl-3">
                 <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
                     <div class="card-body">
@@ -131,81 +196,70 @@
                             <div class="rounded p-3" style="background: rgba(255, 208, 120, 0.15);">
                                 <i class="fas fa-box fa-2x" style="color: #ffd078;"></i>
                             </div>
+                            <span class="badge bg-light text-dark">Total</span>
                         </div>
                         <h6 class="text-muted text-uppercase small mb-2">Total colis</h6>
-                        <h3 class="fw-bold mb-0">{{ $colis->total() }}</h3>
-                        <small class="text-muted">Colis enregistrés</small>
+                        <h3 class="fw-bold mb-0">{{ $totalColis }}</h3>
+                        <small class="text-muted">Tous les colis confondus</small>
                     </div>
                 </div>
             </div>
 
             <div class="col-md-6 col-xl-3">
-                <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
+                <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #28a745;">
                     <div class="card-body">
                         <div class="d-flex align-items-center justify-content-between mb-3">
-                            <div class="rounded p-3" style="background: rgba(255, 208, 120, 0.15);">
-                                <i class="fas fa-money-bill-wave fa-2x" style="color: #ffd078;"></i>
+                            <div class="rounded p-3" style="background: rgba(40, 167, 69, 0.15);">
+                                <i class="fas fa-arrow-up fa-2x text-success"></i>
                             </div>
+                            <span class="badge bg-success text-white">Envoyés</span>
                         </div>
-                        <h6 class="text-muted text-uppercase small mb-2">Montant total</h6>
-                        <h4 class="fw-bold mb-0">{{ number_format($colis->sum('montant'), 0, ',', ' ') }}</h4>
-                        <small class="text-muted">F CFA</small>
+                        <h6 class="text-muted text-uppercase small mb-2">Colis envoyés</h6>
+                        <h3 class="fw-bold mb-0 text-success">{{ $colisEnvoyesStats }}</h3>
+                        <small class="text-muted">Depuis votre bureau</small>
                     </div>
                 </div>
             </div>
 
             <div class="col-md-6 col-xl-3">
-                <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
+                <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #0dcaf0;">
                     <div class="card-body">
                         <div class="d-flex align-items-center justify-content-between mb-3">
-                            <div class="rounded p-3" style="background: rgba(255, 208, 120, 0.15);">
-                                <i class="fas fa-truck fa-2x" style="color: #ffd078;"></i>
+                            <div class="rounded p-3" style="background: rgba(13, 202, 240, 0.15);">
+                                <i class="fas fa-arrow-down fa-2x text-info"></i>
                             </div>
+                            <span class="badge bg-info text-white">Reçus</span>
                         </div>
-                        <h6 class="text-muted text-uppercase small mb-2">En cours</h6>
-                        @php
-                            $enCours = $colis->filter(fn($c) =>
-                                $c->statuCourant !== 'LIVRE_BUREAU' &&
-                                $c->statuCourant !== 'LIVRE_DOMICILE' &&
-                                $c->statuCourant !== 'RETOURNE_ORIGINE'
-                            )->count();
-                        @endphp
-                        <h3 class="fw-bold mb-0">{{ $enCours }}</h3>
-                        <small class="text-muted">Colis non clôturés</small>
+                        <h6 class="text-muted text-uppercase small mb-2">Colis reçus</h6>
+                        <h3 class="fw-bold mb-0 text-info">{{ $colisRecusStats }}</h3>
+                        <small class="text-muted">Arrivés à votre bureau</small>
                     </div>
                 </div>
             </div>
 
             <div class="col-md-6 col-xl-3">
-                <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
+                <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #6f42c1;">
                     <div class="card-body">
                         <div class="d-flex align-items-center justify-content-between mb-3">
-                            <div class="rounded p-3" style="background: rgba(255, 208, 120, 0.15);">
-                                <i class="fas fa-check-circle fa-2x" style="color: #ffd078;"></i>
+                            <div class="rounded p-3" style="background: rgba(111, 66, 193, 0.15);">
+                                <i class="fas fa-check-circle fa-2x" style="color: #6f42c1;"></i>
                             </div>
+                            <span class="badge" style="background: #6f42c1; color: white;">Taux</span>
                         </div>
                         <h6 class="text-muted text-uppercase small mb-2">Taux de livraison</h6>
-                        @php
-                            $total = $colis->count();
-                            $livres = $colis->filter(fn($c) =>
-                                $c->statuCourant === 'LIVRE_BUREAU' ||
-                                $c->statuCourant === 'LIVRE_DOMICILE'
-                            )->count();
-                            $taux = $total > 0 ? round(($livres / $total) * 100) : 0;
-                        @endphp
-                        <h3 class="fw-bold mb-0">{{ $taux }}%</h3>
-                        <small class="text-muted">{{ $livres }}/{{ $total }} livrés</small>
+                        <h3 class="fw-bold mb-0" style="color: #6f42c1;">{{ $tauxLivraison }}%</h3>
+                        <small class="text-muted">{{ $colisLivres }}/{{ $totalColis }} livrés</small>
                     </div>
                 </div>
             </div>
         </div>
 
-        {{-- Filtres rapides --}}
+        {{-- Filtres et recherche --}}
         <div class="row mb-4">
             <div class="col-12">
                 <div class="card border-0 shadow-sm">
                     <div class="card-body py-3">
-                        <div class="d-flex flex-wrap gap-2">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
                             <button class="btn btn-sm active" data-filter="all" style="background: #ffd078; color: #2c1a0a; border: none;">
                                 <i class="fas fa-list me-1"></i>Tous
                             </button>
@@ -221,8 +275,11 @@
                             <button class="btn btn-sm btn-outline-secondary" data-filter="LIVRE_BUREAU,LIVRE_DOMICILE">
                                 <i class="fas fa-check-circle me-1"></i>Livrés
                             </button>
+                            <button class="btn btn-sm btn-outline-secondary" data-filter="EN_RETOUR_ORIGINE,RETOURNE_ORIGINE">
+                                <i class="fas fa-undo-alt me-1"></i>Retours
+                            </button>
                             <div class="ms-auto">
-                                <div class="input-group input-group-sm">
+                                <div class="input-group input-group-sm" style="width: 250px;">
                                     <span class="input-group-text bg-white border-end-0">
                                         <i class="fas fa-search text-muted"></i>
                                     </span>
@@ -239,30 +296,34 @@
         <div class="row">
             <div class="col-12">
                 <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-white border-0 pt-4 pb-0">
+                    <div class="card-header bg-white border-0 pt-4 pb-3">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <div>
                                 <i class="fas fa-list-ul me-2" style="color: #ffd078;"></i>
                                 <span class="fw-semibold">Liste des colis</span>
                                 <span class="text-muted small ms-2">
-                                    ({{ $colis->firstItem() }}–{{ $colis->lastItem() }} sur {{ $colis->total() }})
+                                    ({{ $colis->firstItem() ?? 0 }}–{{ $colis->lastItem() ?? 0 }} sur {{ $colis->total() ?? 0 }})
                                 </span>
                             </div>
-                            <div>
-                                <button class="btn btn-sm btn-outline-secondary" onclick="window.print()">
-                                    <i class="fas fa-print me-1"></i>Imprimer
-                                </button>
+                            <div class="d-flex gap-2">
+                                <span class="badge bg-light text-dark">
+                                    <i class="fas fa-arrow-up text-success me-1"></i>Envoyés: {{ $colisEnvoyesStats }}
+                                </span>
+                                <span class="badge bg-light text-dark">
+                                    <i class="fas fa-arrow-down text-info me-1"></i>Reçus: {{ $colisRecusStats }}
+                                </span>
                             </div>
                         </div>
                     </div>
 
-                    <div class="card-body pt-3">
+                    <div class="card-body pt-0">
                         <div class="table-responsive">
                             <table class="table table-hover align-middle mb-0" id="colisTable">
                                 <thead class="table-light">
                                     <tr>
                                         <th class="text-muted small text-uppercase">#</th>
                                         <th class="text-muted small text-uppercase">Référence</th>
+                                        <th class="text-muted small text-uppercase">Type</th>
                                         <th class="text-muted small text-uppercase">Destinataire</th>
                                         <th class="text-muted small text-uppercase">Colis</th>
                                         <th class="text-muted small text-uppercase">Poids</th>
@@ -274,20 +335,52 @@
                                 </thead>
                                 <tbody>
                                     @foreach($colis as $c)
+                                        @php
+                                            $estEnvoye = $c->bureau_origine_id == $bureau->id;
+                                            $estRecu = $c->bureau_destinataire_id == $bureau->id;
+                                            $typeColor = $estEnvoye ? 'success' : 'info';
+                                            $typeIcon = $estEnvoye ? 'arrow-up' : 'arrow-down';
+                                            $typeLabel = $estEnvoye ? 'Envoyé' : 'Reçu';
+
+                                            $badgeClass = match ($c->statuCourant) {
+                                                'ENREGISTRE'           => 'bg-secondary',
+                                                'EN_EXPEDITION'        => 'bg-info',
+                                                'ARRIVE_AU_BUREAU_DEST' => 'bg-primary',
+                                                'PRET_RETRAIT_BUREAU'  => 'bg-primary',
+                                                'LIVRE_BUREAU',
+                                                'LIVRE_DOMICILE'       => 'bg-success',
+                                                'ECHEC_LIVRAISON_DOM'  => 'bg-warning',
+                                                'EN_RETOUR_ORIGINE'    => 'bg-danger',
+                                                'RETOURNE_ORIGINE'     => 'bg-secondary',
+                                                default                => 'bg-light text-dark',
+                                            };
+
+                                            $estRetour = !is_null($c->dateRetourInitie);
+                                        @endphp
                                         <tr data-status="{{ $c->statuCourant }}">
-                                            <td class="text-muted small fw-semibold">
-                                                #{{ $c->id }}
-                                            </td>
+                                            <td class="text-muted small fw-semibold">#{{ $c->id }}</td>
                                             <td>
                                                 <div class="fw-semibold">
                                                     <a href="{{ route('agent.colis.show', $c) }}" class="text-decoration-none" style="color: #b8860b;">
                                                         {{ $c->reference }}
                                                     </a>
+                                                    @if($estRetour)
+                                                        <span class="badge bg-danger ms-1" style="font-size: 8px;">
+                                                            <i class="fas fa-undo-alt me-1"></i>Retour
+                                                        </span>
+                                                    @endif
                                                 </div>
                                                 <div class="small text-muted">
                                                     <i class="fas fa-map-marker-alt me-1"></i>
-                                                    {{ optional($c->bureauDestinataire)->nom ?? 'Bureau inconnu' }}
+                                                    {{ $estEnvoye ? 'Vers: ' : 'De: ' }}
+                                                    {{ $estEnvoye ? optional($c->bureauDestinataire)->nom : optional($c->bureauOrigine)->nom }}
                                                 </div>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-{{ $typeColor }}-subtle text-{{ $typeColor }} border border-{{ $typeColor }}-subtle">
+                                                    <i class="fas fa-{{ $typeIcon }} me-1"></i>
+                                                    {{ $typeLabel }}
+                                                </span>
                                             </td>
                                             <td>
                                                 <div class="fw-semibold">
@@ -301,7 +394,7 @@
                                             <td>
                                                 <div class="small">
                                                     <i class="fas fa-tag me-1 text-muted"></i>
-                                                    {{ Str::limit($c->contenu, 30) }}
+                                                    {{ Str::limit($c->contenu, 25) }}
                                                 </div>
                                                 <div class="small text-muted">
                                                     {{ $c->natureColisLabel ?? $c->natureColis }}
@@ -315,25 +408,15 @@
                                                 {{ number_format($c->montant, 0, ',', ' ') }} FCFA
                                             </td>
                                             <td>
-                                                @php
-                                                    $status = $c->statuCourant;
-                                                    $badgeClass = match ($status) {
-                                                        'ENREGISTRE'           => 'bg-secondary',
-                                                        'EN_EXPEDITION'        => 'bg-info',
-                                                        'ARRIVE_AU_BUREAU_DEST',
-                                                        'PRET_RETRAIT_BUREAU'  => 'bg-primary',
-                                                        'LIVRE_BUREAU',
-                                                        'LIVRE_DOMICILE'       => 'bg-success',
-                                                        'ECHEC_LIVRAISON_DOM',
-                                                        'EN_RETOUR_ORIGINE',
-                                                        'RETOURNE_ORIGINE'     => 'bg-danger',
-                                                        default                => 'bg-light text-dark',
-                                                    };
-                                                @endphp
                                                 <span class="badge {{ $badgeClass }} px-2 py-1">
                                                     <i class="fas fa-circle me-1" style="font-size: 6px;"></i>
                                                     {{ $c->statuCourantLabel ?? $c->statuCourant }}
                                                 </span>
+                                                @if($c->statuCourant === 'PRET_RETRAIT_BUREAU' && $c->datelimite < now())
+                                                    <span class="badge bg-danger ms-1" style="font-size: 8px;">
+                                                        <i class="fas fa-exclamation-triangle me-1"></i>Délai dépassé
+                                                    </span>
+                                                @endif
                                             </td>
                                             <td class="small text-muted">
                                                 <i class="far fa-calendar-alt me-1"></i>
@@ -341,22 +424,20 @@
                                             </td>
                                             <td class="text-end">
                                                 <div class="btn-group" role="group">
-                                                    {{-- Bouton Détails --}}
+                                                    {{-- Détails --}}
                                                     <a href="{{ route('agent.colis.show', $c) }}"
-                                                       class="btn btn-sm"
-                                                       style="background: #ffd078; color: #2c1a0a;"
+                                                       class="btn btn-sm" style="background: #ffd078; color: #2c1a0a;"
                                                        title="Détails">
                                                         <i class="fas fa-eye"></i>
                                                     </a>
 
-                                                    {{-- Bouton Modifier (uniquement pour ENREGISTRE) --}}
-                                                    @if($c->statuCourant === 'ENREGISTRE')
+                                                    {{-- Modifier (uniquement si ENREGISTRE) --}}
+                                                    @if($c->statuCourant === 'ENREGISTRE' && $estEnvoye)
                                                         <a href="{{ route('agent.colis.edit', $c) }}"
                                                            class="btn btn-sm btn-outline-warning"
                                                            title="Modifier">
                                                             <i class="fas fa-edit"></i>
                                                         </a>
-
                                                         <form action="{{ route('agent.colis.destroy', $c) }}"
                                                               method="POST"
                                                               class="d-inline"
@@ -371,8 +452,8 @@
                                                         </form>
                                                     @endif
 
-                                                    {{-- Bouton Guichet (colis arrivés normaux) --}}
-                                                    @if($c->statuCourant === 'ARRIVE_AU_BUREAU_DEST' && !$c->dateRetourInitie)
+                                                    {{-- Mettre en guichet --}}
+                                                    @if($c->statuCourant === 'ARRIVE_AU_BUREAU_DEST' && !$c->dateRetourInitie && $estRecu)
                                                         <form action="{{ route('agent.colis.mettre-pret-retrait-masse') }}" method="POST" class="d-inline">
                                                             @csrf
                                                             <button type="submit" class="btn btn-sm btn-success" title="Mettre en guichet"
@@ -382,8 +463,8 @@
                                                         </form>
                                                     @endif
 
-                                                    {{-- Bouton Réceptionner le retour (retours arrivés au bureau d'origine) --}}
-                                                    @if($c->statuCourant === 'ARRIVE_AU_BUREAU_DEST' && $c->dateRetourInitie)
+                                                    {{-- Réceptionner le retour --}}
+                                                    @if($c->statuCourant === 'ARRIVE_AU_BUREAU_DEST' && $c->dateRetourInitie && $estEnvoye)
                                                         <form action="{{ route('agent.colis.confirmer-reception-retour', $c) }}" method="POST" class="d-inline">
                                                             @csrf
                                                             <button type="submit" class="btn btn-sm btn-info" title="Réceptionner le retour"
@@ -393,8 +474,8 @@
                                                         </form>
                                                     @endif
 
-                                                    {{-- Bouton Initier retour (colis PRET_RETRAIT_BUREAU avec date dépassée) --}}
-                                                    @if($c->statuCourant === 'PRET_RETRAIT_BUREAU' && $c->datelimite < now())
+                                                    {{-- Initier retour --}}
+                                                    @if($c->statuCourant === 'PRET_RETRAIT_BUREAU' && $c->datelimite < now() && $estRecu)
                                                         <button type="button"
                                                                 class="btn btn-sm btn-danger"
                                                                 data-bs-toggle="modal"
@@ -404,11 +485,11 @@
                                                         </button>
                                                     @endif
                                                 </div>
-                                            </div>
-                                        </td>
+                                            </td>
+                                        </tr>
                                     @endforeach
                                 </tbody>
-                            <tr>
+                            </table>
                         </div>
                     </div>
 
@@ -442,7 +523,11 @@
                         <div class="modal-body p-4">
                             <div class="mb-3">
                                 <label class="form-label fw-semibold">Colis concerné</label>
-                                <input type="text" class="form-control" value="{{ $c->reference }}" disabled>
+                                <div class="form-control bg-light">{{ $c->reference }}</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Destinataire</label>
+                                <div class="form-control bg-light">{{ $c->destinataire_nom }} {{ $c->destinataire_prenom }}</div>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold">
@@ -506,19 +591,8 @@
         border-radius: 6px;
     }
 
-    .btn-group .btn:first-child {
-        margin-left: 0;
-    }
-
-    .btn-group .btn:last-child {
-        margin-right: 0;
-    }
-
-    .btn-outline-secondary:hover {
-        background-color: #ffd078;
-        border-color: #ffd078;
-        color: #2c1a0a;
-    }
+    .btn-group .btn:first-child { margin-left: 0; }
+    .btn-group .btn:last-child { margin-right: 0; }
 
     .form-control:focus {
         border-color: #ffd078;
@@ -530,24 +604,36 @@
         overflow: hidden;
     }
 
+    /* Couleurs Bootstrap Subtle */
+    .bg-success-subtle {
+        background-color: rgba(40, 167, 69, 0.15) !important;
+    }
+    .bg-info-subtle {
+        background-color: rgba(13, 202, 240, 0.15) !important;
+    }
+    .text-success {
+        color: #28a745 !important;
+    }
+    .text-info {
+        color: #0dcaf0 !important;
+    }
+    .border-success-subtle {
+        border-color: rgba(40, 167, 69, 0.3) !important;
+    }
+    .border-info-subtle {
+        border-color: rgba(13, 202, 240, 0.3) !important;
+    }
+
     @media (max-width: 768px) {
-        .container-fluid {
-            padding: 1rem !important;
-        }
-
-        .table {
-            font-size: 12px;
-        }
-
-        .btn-group .btn {
-            padding: 0.25rem 0.5rem;
-        }
+        .container-fluid { padding: 1rem !important; }
+        .table { font-size: 12px; }
+        .btn-group .btn { padding: 0.25rem 0.5rem; }
     }
 </style>
 
 <script>
-    // Filtrage dynamique
     document.addEventListener('DOMContentLoaded', function() {
+        // Filtrage par statut
         const filterButtons = document.querySelectorAll('[data-filter]');
         const searchInput = document.getElementById('searchInput');
         const tableRows = document.querySelectorAll('#colisTable tbody tr');
@@ -559,7 +645,6 @@
 
             tableRows.forEach(row => {
                 let showByStatus = false;
-
                 if (filterValue === 'all') {
                     showByStatus = true;
                 } else {
@@ -577,7 +662,7 @@
                 row.style.display = (showByStatus && showBySearch) ? '' : 'none';
             });
 
-            // Afficher un message si aucun résultat
+            // Message "Aucun résultat"
             const visibleRows = Array.from(tableRows).filter(row => row.style.display !== 'none');
             if (visibleRows.length === 0 && tableRows.length > 0) {
                 if (!document.querySelector('.no-result-message')) {
@@ -585,7 +670,7 @@
                     const noResult = document.createElement('tr');
                     noResult.className = 'no-result-message';
                     noResult.innerHTML = `
-                        <td colspan="9" class="text-center py-4">
+                        <td colspan="10" class="text-center py-4">
                             <i class="fas fa-search fa-2x mb-2 d-block" style="color: #ffd078;"></i>
                             <span class="text-muted">Aucun colis trouvé</span>
                         </td>
@@ -598,7 +683,7 @@
             }
         }
 
-        // Filtres par statut
+        // Événements des filtres
         filterButtons.forEach(btn => {
             btn.addEventListener('click', function() {
                 filterButtons.forEach(b => {

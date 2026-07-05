@@ -237,52 +237,16 @@
                                                         </form>
                                                     @endif
 
-                                                    {{-- Marquer échec --}}
+                                                    {{-- Marquer échec - Bouton avec data attributes --}}
                                                     <button type="button"
-                                                            class="btn btn-sm btn-danger"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#echecModal{{ $livraison->id }}">
+                                                            class="btn btn-sm btn-danger open-echec-modal"
+                                                            data-livraison-id="{{ $livraison->id }}"
+                                                            data-livraison-ref="{{ $colis->reference ?? 'N/A' }}">
                                                         <i class="fas fa-times-circle me-1"></i>Échec
                                                     </button>
                                                 @endif
-                                            </tr>
+                                            </td>
                                         </tr>
-
-                                        {{-- Modal pour motif d'échec --}}
-                                        <div class="modal fade" id="echecModal{{ $livraison->id }}" tabindex="-1" aria-hidden="true">
-                                            <div class="modal-dialog modal-dialog-centered">
-                                                <div class="modal-content border-0 shadow-lg">
-                                                    <form action="{{ route('livreur.livraisons.echec', $livraison) }}" method="POST">
-                                                        @csrf
-                                                        <div class="modal-header" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);">
-                                                            <h5 class="modal-title text-white">
-                                                                <i class="fas fa-exclamation-triangle me-2"></i>Motif de l'échec
-                                                            </h5>
-                                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                                        </div>
-                                                        <div class="modal-body p-4">
-                                                            <div class="mb-3">
-                                                                <label class="form-label fw-semibold">
-                                                                    <i class="fas fa-comment me-1" style="color: #dc3545;"></i>
-                                                                    Description du motif *
-                                                                </label>
-                                                                <textarea name="motifEchec"
-                                                                          class="form-control"
-                                                                          rows="4"
-                                                                          required
-                                                                          placeholder="Ex: Adresse introuvable, Client absent, Refus du client..."></textarea>
-                                                            </div>
-                                                        </div>
-                                                        <div class="modal-footer">
-                                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-                                                            <button type="submit" class="btn" style="background: #dc3545; color: white;">
-                                                                <i class="fas fa-paper-plane me-1"></i>Confirmer l'échec
-                                                            </button>
-                                                        </div>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                        </div>
                                     @endforeach
                                 </tbody>
                             </table>
@@ -292,6 +256,52 @@
             </div>
         </div>
     @endif
+</div>
+
+{{-- Modal unique pour l'échec --}}
+<div class="modal fade" id="echecModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <form id="echecForm" action="" method="POST">
+                @csrf
+                <div class="modal-header" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);">
+                    <h5 class="modal-title text-white">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Motif de l'échec
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Livraison : <strong id="livraisonRef">-</strong>
+                        </div>
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-comment me-1" style="color: #dc3545;"></i>
+                            Description du motif *
+                        </label>
+                        <textarea name="motifEchec"
+                                  id="motifEchec"
+                                  class="form-control"
+                                  rows="4"
+                                  required
+                                  placeholder="Ex: Adresse introuvable, Client absent, Refus du client..."></textarea>
+                        <div class="invalid-feedback">
+                            Veuillez saisir un motif d'échec.
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Annuler
+                    </button>
+                    <button type="submit" class="btn" style="background: #dc3545; color: white;" id="confirmEchecBtn">
+                        <i class="fas fa-paper-plane me-1"></i>Confirmer l'échec
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 <style>
@@ -324,6 +334,65 @@
         overflow: hidden;
     }
 
+    /* Éliminer le clignotement */
+    .modal.fade {
+        transition: opacity 0.15s ease-out;
+    }
+
+    .modal.fade .modal-dialog {
+        transition: transform 0.15s ease-out;
+    }
+
+    .modal.fade.show {
+        opacity: 1;
+    }
+
+    .modal.fade.show .modal-dialog {
+        transform: translateY(0);
+    }
+
+    .modal.fade:not(.show) {
+        opacity: 0;
+    }
+
+    .modal.fade:not(.show) .modal-dialog {
+        transform: translateY(-50px);
+    }
+
+    /* Éviter le scrollbar flash */
+    .modal-open {
+        overflow: hidden !important;
+        padding-right: 0 !important;
+    }
+
+    body.modal-open {
+        overflow: hidden !important;
+        position: fixed;
+        width: 100%;
+    }
+
+    /* Désactiver les animations pour éviter le clignotement */
+    .modal.fade .modal-dialog {
+        transition: none !important;
+    }
+
+    .modal.fade {
+        transition: none !important;
+    }
+
+    .modal-backdrop.fade {
+        transition: none !important;
+    }
+
+    /* Amélioration du backdrop */
+    .modal-backdrop {
+        background-color: rgba(0, 0, 0, 0.5);
+    }
+
+    .modal.show .modal-dialog {
+        transform: none !important;
+    }
+
     @media (max-width: 768px) {
         .container-fluid {
             padding: 1rem !important;
@@ -338,4 +407,83 @@
         }
     }
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Référence unique au modal
+    const modalElement = document.getElementById('echecModal');
+    const form = document.getElementById('echecForm');
+    const motifInput = document.getElementById('motifEchec');
+    const livraisonRef = document.getElementById('livraisonRef');
+
+    // Gestionnaire pour ouvrir le modal
+    document.querySelectorAll('.open-echec-modal').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+
+            const livraisonId = this.dataset.livraisonId;
+            const ref = this.dataset.livraisonRef;
+
+            // Mettre à jour l'URL du formulaire
+            form.action = `/livreur/livraisons/${livraisonId}/echec`;
+
+            // Mettre à jour la référence affichée
+            livraisonRef.textContent = ref;
+
+            // Réinitialiser le formulaire
+            form.reset();
+            motifInput.classList.remove('is-invalid');
+
+            // Ouvrir le modal proprement
+            const modal = new bootstrap.Modal(modalElement, {
+                backdrop: 'static',
+                keyboard: false
+            });
+            modal.show();
+        });
+    });
+
+    // Validation du formulaire
+    form.addEventListener('submit', function(e) {
+        if (!motifInput.value.trim()) {
+            e.preventDefault();
+            motifInput.classList.add('is-invalid');
+            motifInput.focus();
+            return false;
+        }
+
+        // Désactiver le bouton pendant l'envoi
+        const submitBtn = document.getElementById('confirmEchecBtn');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Traitement...';
+    });
+
+    // Supprimer l'erreur lors de la saisie
+    motifInput.addEventListener('input', function() {
+        if (this.value.trim()) {
+            this.classList.remove('is-invalid');
+        }
+    });
+
+    // Fermeture propre du modal
+    modalElement.addEventListener('hidden.bs.modal', function() {
+        // Réinitialiser le formulaire
+        form.reset();
+        motifInput.classList.remove('is-invalid');
+
+        // Réactiver le bouton
+        const submitBtn = document.getElementById('confirmEchecBtn');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fas fa-paper-plane me-1"></i>Confirmer l\'échec';
+    });
+
+    // Nettoyer les modals lors du changement de page
+    window.addEventListener('beforeunload', function() {
+        const instance = bootstrap.Modal.getInstance(modalElement);
+        if (instance) {
+            instance.hide();
+        }
+    });
+});
+</script>
 @endsection

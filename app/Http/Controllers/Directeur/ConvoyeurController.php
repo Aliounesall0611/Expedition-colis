@@ -89,30 +89,43 @@ class ConvoyeurController extends Controller
 
     // En cours (adapte les statuts selon ta table)
     $feuillesEnCours = (clone $feuillesQuery)
-        ->whereIn('statut', ['EN_COURS', 'EN_ROUTE'])
+        ->whereIn('etat', ['EN_COURS', 'EN_ROUTE'])
         ->count();
 
     // Terminées
     $feuillesTerminees = (clone $feuillesQuery)
-        ->where('statut', 'TERMINEE')
+        ->where('etat', 'TERMINER')
+        ->count();
+
+    // Planifiées (optionnel)
+    $feuillesPlanifiees = (clone $feuillesQuery)
+        ->where('etat', 'PANIFIER')
         ->count();
 
     // Feuilles du mois (en se basant sur created_at ou date_depart)
     $debutMois = Carbon::now()->startOfMonth();
 
     $feuillesMois = (clone $feuillesQuery)
-        ->whereBetween('created_at', [
+        ->whereBetween('date', [
             $debutMois,
             Carbon::now()
         ])
         ->count();
 
+        // Dernières feuilles (5 dernières) pour affichage
+    $dernieresFeuilles = (clone $feuillesQuery)
+        ->with(['bureauDepart', 'bureauArrivee'])
+        ->orderBy('created_at', 'desc')
+        ->get();
+
         return view('directeur.convoyeur.show', compact(
-            'convoyeur',
-            'totalFeuilles',
-            'feuillesEnCours',
-            'feuillesTerminees',
-            'feuillesMois'
+             'convoyeur',
+        'totalFeuilles',
+        'feuillesEnCours',
+        'feuillesTerminees',
+        'feuillesMois',
+        'feuillesPlanifiees',
+        'dernieresFeuilles'
         ));
     }
 

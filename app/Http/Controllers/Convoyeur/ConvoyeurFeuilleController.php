@@ -7,9 +7,10 @@ use App\Models\coli;
 use App\Models\feuilleRoute;
 use App\Models\Incident;
 use Illuminate\Http\Request;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail; // Si vous voulez envoyer un email
+// use SimpleSoftwareIO\QrCode\Facades\QrCode; // COMMENTÉ POUR ÉVITER L'ERREUR
 
 class ConvoyeurFeuilleController extends Controller
 {
@@ -31,88 +32,103 @@ class ConvoyeurFeuilleController extends Controller
          ->orderByDesc('id')
          ->get();
 
+         // Récupérer les incidents du convoyeur connecté
+         $incidents = Incident::where('convoyeur_id', $convoyeur->id)
+             ->orderByDesc('created_at')
+             ->get();
+
+         // Compter les incidents par statut
+         $incidentsEnAttente = $incidents->where('statut', 'EN_ATTENTE')->count();
+         $incidentsTraites = $incidents->where('statut', 'TRAITE')->count();
+         $incidentsResolus = $incidents->where('statut', 'RESOLU')->count();
+         $totalIncidents = $incidents->count();
+
          return view('convoyeur.feuilles.index',[
-            'convoyeur'=>$convoyeur,
-            'feuilles'=>$feuilles,
+            'convoyeur' => $convoyeur,
+            'feuilles' => $feuilles,
+            'incidents' => $incidents,
+            'incidentsEnAttente' => $incidentsEnAttente,
+            'incidentsTraites' => $incidentsTraites,
+            'incidentsResolus' => $incidentsResolus,
+            'totalIncidents' => $totalIncidents,
          ]);
     }
 
     //Detail d'une feuille de route
     public function show(feuilleRoute $feuille)
-{
-    $user = Auth::user();
-    $convoyeur = $user->convoyeur;
+    {
+        $user = Auth::user();
+        $convoyeur = $user->convoyeur;
 
-    if (! $convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
-        abort(403, "Cette feuille de route ne vous appartient pas.");
+        if (! $convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
+            abort(403, "Cette feuille de route ne vous appartient pas.");
+        }
+
+        // Charger les relations nécessaires (bureaux + colis)
+        $feuille->load(['bureauDepart', 'bureauArrivee', 'colis']);
+
+        return view('convoyeur.feuilles.show', [
+            'convoyeur' => $convoyeur,
+            'feuille'   => $feuille,
+        ]);
     }
-
-    // Charger les relations nécessaires (bureaux + colis)
-    $feuille->load(['bureauDepart', 'bureauArrivee', 'colis']); // [web:1718][web:1755]
-
-    return view('convoyeur.feuilles.show', [
-        'convoyeur' => $convoyeur,
-        'feuille'   => $feuille,
-    ]);
-}
-
 
     //Commencer une tournee
-        public function demarrer(feuilleRoute $feuille)
-{
-    $user = Auth::user();
-    $convoyeur = $user->convoyeur;
+    public function demarrer(feuilleRoute $feuille)
+    {
+        $user = Auth::user();
+        $convoyeur = $user->convoyeur;
 
-    if (! $convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
-        abort(403);
+        if (! $convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
+            abort(403);
+        }
+
+        $feuille->etat = 'EN_COURS';
+        $feuille->save();
+
+        return redirect()->route('convoyeur.feuilles.index')
+            ->with('success', 'Tournée démarrée.');
     }
-
-    $feuille->etat = 'EN_COURS';
-    $feuille->save();
-
-    return redirect()->route('convoyeur.feuilles.index')
-        ->with('success', 'Tournée démarrée.');
-}
 
     //Terminer une tournee
     public function terminer(feuilleRoute $feuille)
-{
-    $user = Auth::user();
-    $convoyeur = $user->convoyeur;
+    {
+        $user = Auth::user();
+        $convoyeur = $user->convoyeur;
 
-    // Sécurité : le convoyeur doit être connecté
-    // et la feuille doit lui appartenir
-    if (! $convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
-        abort(403, "Cette feuille de route ne vous appartient pas.");
-    }
+        // Sécurité : le convoyeur doit être connecté
+        // et la feuille doit lui appartenir
+        if (! $convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
+            abort(403, "Cette feuille de route ne vous appartient pas.");
+        }
 
-    // Mettre à jour l'état
-    $feuille->etat = 'EN_COURS'; // ou 'TERMINE', 'CLOTUREE' selon ce que tu utilises
-    $feuille->save();
+        // Mettre à jour l'état
+        $feuille->etat = 'TERMINER';
+        $feuille->save();
 
-    //Recuperer les Ids des colis liees via la table pivot
-    $colisIds = $feuille->colis()->pluck('colis.id');
+        //Recuperer les Ids des colis liees via la table pivot
+        $colisIds = $feuille->colis()->pluck('colis.id');
 
-    //Si aucun colis, on ne fait rien de plus
-    if($colisIds->isEmpty()){
+        //Si aucun colis, on ne fait rien de plus
+        if($colisIds->isEmpty()){
+            return redirect()
+            ->route('convoyeur.feuilles.index')
+            ->with('success', 'Tournée terminée avec succès. Aucun colis associé à cette feuille de route.');
+        }
+
+        //Mettre à jour les colis associés à la feuille de route
+        coli::whereIn('id',$colisIds)->update([
+            'statuCourant' => 'ARRIVE_AU_BUREAU_DEST',
+            'dateArriveDest'=>now()->toDateString(),
+        ]);//Mise a jour en masse des colis liees
+
+        // Redirection + message
         return redirect()
-        ->route('convoyeur.feuilles.index')
-        ->with('success', 'Tournée terminée avec succès. Aucun colis associé à cette feuille de route.');
+            ->route('convoyeur.feuilles.index')
+            ->with('success', 'Tournée terminée avec succès,colis marqués comme arrivés au bureau de destinataire.');
     }
 
-    //Mettre à jour les colis associés à la feuille de route
-    coli::whereIn('id',$colisIds)->update([
-        'statuCourant' => 'ARRIVE_AU_BUREAU_DEST',
-        'dateArriveDest'=>now()->toDateString(),
-    ]);//Mise a jour en masse des colis liees
-
-    // Redirection + message
-    return redirect()
-        ->route('convoyeur.feuilles.index')
-        ->with('success', 'Tournée terminée avec succès,colis marqués comme arrivés au bureau de destinataire.');
-}
-
-/**
+    /**
      * Signaler un incident sur une feuille de route
      */
     public function signalerIncident(Request $request, feuilleRoute $feuille)
@@ -137,38 +153,27 @@ class ConvoyeurFeuilleController extends Controller
         ]);
 
         try {
-            // Option 1 : Enregistrer l'incident dans la base de données
-            // Créez une table 'incidents' si nécessaire
-                  $incident  = Incident::create([
-                 'feuille_route_id' => $feuille->id,
-                 'convoyeur_id' => Auth::user()->convoyeur->id,
-                 'motif' => $request->motif_incident,
-                 'statut' => 'EN_ATTENTE',
-                 'date_signalement' => now(),
-             ]);
+            $incident = Incident::create([
+                'feuille_route_id' => $feuille->id,
+                'convoyeur_id' => Auth::user()->convoyeur->id,
+                'motif' => $request->motif_incident,
+                'statut' => 'EN_ATTENTE',
+                'date_signalement' => now(),
+            ]);
 
-            // Option 2 : Mettre à jour la feuille avec un statut d'incident
+            // Mettre à jour la feuille avec un statut d'incident
             $feuille->update([
                 'etat' => 'INCIDENT',
                 'incident_signalé' => true,
             ]);
 
-             Log::warning('Incident signalé', [
+            Log::warning('Incident signalé', [
                 'feuille_id' => $feuille->id,
                 'feuille_reference' => $feuille->reference,
                 'convoyeur_id' => Auth::user()->convoyeur->id,
                 'convoyeur_nom' => Auth::user()->nom,
                 'motif' => $request->motif_incident,
             ]);
-
-            // 4. Créer une notification pour le directeur
-            $this->createNotificationForDirector($feuille, $incident);
-
-            // 5. Envoyer un email (optionnel)
-            $this->sendEmailToDirector($feuille, $incident);
-
-            // Option 3 : Envoyer un email à la direction
-            // Mail::to('direction@expreso.sn')->send(new IncidentSignalement($feuille, $request->motif_incident));
 
             return redirect()
                 ->route('convoyeur.feuilles.index')
@@ -181,37 +186,47 @@ class ConvoyeurFeuilleController extends Controller
         }
     }
 
-/**
-     * Créer une notification pour le directeur
-     */
-    private function createNotificationForDirector(feuilleRoute $feuille, Incident $incident)
-    {
-        // Récupérer tous les directeurs
-        $directeurs = \App\Models\User::where('role', 'DIRECTEUR')->get();
-
-        foreach ($directeurs as $directeur) {
-            // Si vous avez une table notifications, créez une entrée
-            // Notification::create([
-            //     'user_id' => $directeur->id,
-            //     'type' => 'INCIDENT',
-            //     'title' => 'Incident signalé',
-            //     'message' => "Le convoyeur " . Auth::user()->nom . " " . Auth::user()->prenom .
-            //                  " a signalé un incident sur la feuille " . $feuille->reference,
-            //     'incident_id' => $incident->id,
-            //     'is_read' => false,
-            // ]);
-        }
-    }
-
     /**
-     * Envoyer un email au directeur
+     * Télécharger la feuille de route en PDF (SANS QR CODE)
      */
-    private function sendEmailToDirector(feuilleRoute $feuille, Incident $incident)
+    public function download(feuilleRoute $feuille)
     {
-        // Récupérer les emails des directeurs
-        $directeurs = \App\Models\User::where('role', 'DIRECTEUR')->pluck('email')->toArray();
+        $user = Auth::user();
+        $convoyeur = $user->convoyeur;
 
-        // Optionnel: utiliser Mail facade
-        // Mail::to($directeurs)->send(new IncidentSignalement($feuille, $incident));
+        // Vérifier que le convoyeur a accès à cette feuille
+        if (!$convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
+            abort(403, 'Vous n\'avez pas accès à cette feuille de route.');
+        }
+
+        // Charger les relations
+        $feuille->load(['bureauDepart', 'bureauArrivee', 'colis']);
+
+        // PAS DE QR CODE - On passe null
+        $qrCode = null;
+
+        // Calculer les statistiques des colis
+        $totalColis = $feuille->colis->count();
+        $poidsTotal = $feuille->colis->sum('poids');
+
+        // Compter les colis par statut
+        $colisStatuts = [
+            'LIVRE' => $feuille->colis->whereIn('statuCourant', ['LIVRE_BUREAU', 'LIVRE_DOMICILE'])->count(),
+            'EN_TRANSIT' => $feuille->colis->where('statuCourant', 'EN_EXPEDITION')->count(),
+            'EN_ATTENTE' => $feuille->colis->whereIn('statuCourant', ['ENREGISTRE', 'ARRIVE_AU_BUREAU_DEST', 'PRET_RETRAIT_BUREAU'])->count(),
+        ];
+
+        // Générer le PDF avec toutes les données
+        $pdf = Pdf::loadView('convoyeur.feuilles.pdf', compact(
+            'feuille',
+            'convoyeur',
+            'qrCode',
+            'totalColis',
+            'poidsTotal',
+            'colisStatuts'
+        ));
+
+        // Télécharger le PDF
+        return $pdf->download('feuille-route-' . $feuille->reference . '.pdf');
     }
 }

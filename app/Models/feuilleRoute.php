@@ -34,9 +34,9 @@ class feuilleRoute extends Model
     public function getEtatLabelAttribute()
     {
         return match ($this->etat) {
-            'PANIFIER' => '📋 Planifié',
-            'EN_COURS' => '🚚 En cours de transport',
-            'TERMINER' => '✅ Terminé',
+            'PANIFIER' => 'Planifié',
+            'EN_COURS' => 'En cours de transport',
+            'TERMINER' => 'Terminé',
             default => $this->etat,
         };
     }
@@ -50,7 +50,7 @@ class feuilleRoute extends Model
     }
 
     public function convoyeur(){
-        return $this->belongsTo(convoyeur::class);
+        return $this->belongsTo(convoyeur::class,'convoyeur_id');
     }
     public function bureauDepart(){
         return $this->belongsTo(Bureau::class, 'bureau_depart_id');

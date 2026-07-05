@@ -47,13 +47,13 @@ class TarifController extends Controller
     /**
      * Formulaire d'édition d'une zone.
      */
-    public function edit(tarif_zone $tarif)
+    public function edit(tarif_zone $tarif_zone)
     {
+        $tarif = $tarif_zone;
 
-        $tarif_zone = $tarif;
-
-        return view('directeur.tarifs.edit', compact('tarif_zone'));
+        return view('directeur.tarifs.edit', compact('tarif'));
     }
+
 
     /**
      * Mise à jour d'une zone.
@@ -75,14 +75,27 @@ class TarifController extends Controller
     /**
      * Suppression d'une zone (et de ses règles liées grâce au cascadeOnDelete).
      */
-    public function destroy(tarif_zone $tarif)
-    {
+     public function destroy(tarif_zone $tarif)
+{
+    try {
+        // Vérifier si la zone a des règles associées
+        if ($tarif->regles()->count() > 0) {
+            $tarif->regles()->delete();
+        }
+
+        // Supprimer la zone
         $tarif->delete();
 
         return redirect()
             ->route('directeur.tarifs.index')
             ->with('success', 'Zone tarifaire supprimée avec succès.');
+
+    } catch (\Exception $e) {
+        return redirect()
+            ->route('directeur.tarifs.index')
+            ->with('error', 'Erreur lors de la suppression : ' . $e->getMessage());
     }
+}
 
     public function show(tarif_zone $tarif_zone)
 {

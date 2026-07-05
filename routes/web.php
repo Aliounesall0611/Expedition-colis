@@ -30,6 +30,21 @@ use App\Http\Controllers\Livreur\LivreurLivraisonController;
 use App\Http\Controllers\Livreur\LivreurProfilController;
 use App\Http\Controllers\Convoyeur\ConvoyeurDashboardController;
 use App\Http\Controllers\Directeur\IncidentController;
+use App\Http\Controllers\PublicTarifController;
+use App\Http\Controllers\PublicTrackingController;
+
+//test de mot de passe oublier
+Route::get('/test-mail', function () {
+    try {
+        \Illuminate\Support\Facades\Mail::raw('Test de mon email avec driver LOG', function ($message) {
+            $message->to('test@example.com')
+                    ->subject('Test Email - ' . now());
+        });
+        return '✅ Email enregistré dans le log !';
+    } catch (\Exception $e) {
+        return '❌ Erreur : ' . $e->getMessage();
+    }
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -37,22 +52,30 @@ use App\Http\Controllers\Directeur\IncidentController;
 |--------------------------------------------------------------------------
 */
 //Accueil
-Route::get('/', function () {
-    return view('welcome'); // ou une page d'accueil publique
-})->name('home');
+Route::get('/', [PublicTrackingController::class, 'searchForm'])->name('home');
 //login
 Route::get('/login',[LoginController::class,'showloginForm'])->name('login');
 Route::post('/login',[LoginController::class,'login'])->name('login.post');
 Route::get('/logout',[LoginController::class,'logout'])->name('logout');
 
-// Route de suivi public (sans authentification)
-Route::get('/suivi/{reference}', [App\Http\Controllers\PublicTrackingController::class, 'show'])
-    ->name('public.tracking.show');
+// Routes publiques pour le tracking
+Route::get('/suivi', [PublicTrackingController::class, 'searchForm'])->name('public.tracking.search');
+Route::post('/suivi', [PublicTrackingController::class, 'search'])->name('public.tracking.search.post');
+Route::get('/suivi/rechercher', [PublicTrackingController::class, 'rechercherAjax'])->name('public.tracking.rechercher'); // plus spécifique d'abord
+//Route::get('/suivi/{reference}', [PublicTrackingController::class, 'show'])->name('public.tracking.show');
+// Route publique pour le calcul de tarif
+Route::post('/tarif/calculer', [PublicTarifController::class, 'calculer'])->name('public.tarif.calculer');
+Route::get('/tarif', [PublicTarifController::class, 'index'])->name('public.tarif.index');
 
-// Vous pouvez aussi ajouter une route pour la page d'accueil du suivi
-Route::get('/suivi', function () {
-    return view('public.tracking.search');
-})->name('public.tracking.search');
+// Routes pour le mot de passe oublié (publiques)
+Route::get('/mot-de-passe-oublie', [App\Http\Controllers\Auth\ForgotPasswordController::class, 'showLinkRequestForm'])
+    ->name('password.request');
+Route::post('/mot-de-passe-oublie', [App\Http\Controllers\Auth\ForgotPasswordController::class, 'sendResetLinkEmail'])
+    ->name('password.email');
+Route::get('/reinitialiser-mot-de-passe/{token}', [App\Http\Controllers\Auth\ResetPasswordController::class, 'showResetForm'])
+    ->name('password.reset');
+Route::post('/reinitialiser-mot-de-passe', [App\Http\Controllers\Auth\ResetPasswordController::class, 'reset'])
+    ->name('password.update');
 
 
 /*
@@ -193,6 +216,8 @@ Route::middleware(['auth-home', 'role:AGENT_POSTE', 'no-cache'])
         // Profil agent
         Route::get('/profil', [AgentProfilController::class, 'edit'])->name('profil.edit');
         Route::put('/profil', [AgentProfilController::class, 'update'])->name('profil.update');
+        Route::put('/profil/password', [AgentProfilController::class, 'updatePassword'])
+            ->name('profil.password.update');
 
 
         // ==================== GESTION DES FEUILLES DE ROUTE / SACS ====================
@@ -260,6 +285,9 @@ Route::middleware(['auth-home', 'role:AGENT_POSTE', 'no-cache'])
         Route::post('/colis/{colis}/retour-origine', [ColisEchecController::class, 'marquerRetourOrigine'])->name('colis.marquer_retour_origine');
         Route::post('/colis/{colis}/reprogrammer-livraison', [ColisEchecController::class, 'reprogrammerLivraisonDomicile'])->name('colis.reprogrammer_livraison');
 
+        // Télécharger le reçu PDF
+        Route::get('/colis/{coli}/download-recu', [ColisController::class, 'downloadRecu'])->name('colis.download-recu');
+
 
         // ==================== GESTION DES RETOURS DE COLIS ====================
 
@@ -314,6 +342,10 @@ Route::middleware(['auth-home', 'role:AGENT_POSTE', 'no-cache'])
      Route::get('/feuilles/{feuille}',[ConvoyeurFeuilleController::class,'show'])
         ->name('feuilles.show');
 
+    // telecharger une feuille de route
+      Route::get('/feuilles/{feuille}/download', [ConvoyeurFeuilleController::class, 'download'])
+        ->name('feuilles.download');
+
      //Demarrer / terminer une feuille
      Route::post('/feuilles/{feuille}/demarrer',[ConvoyeurFeuilleController::class,'demarrer'])
         ->name('feuilles.demarrer');
@@ -324,45 +356,69 @@ Route::middleware(['auth-home', 'role:AGENT_POSTE', 'no-cache'])
     Route::post('/feuilles/{feuille}/signaler-incident', [ConvoyeurFeuilleController::class, 'signalerIncident'])
     ->name('feuilles.signaler-incident');
 
+    // ==================== GESTION DES INCIDENTS ====================
+    // Liste des incidents du convoyeur
+    Route::get('/incidents', [App\Http\Controllers\Convoyeur\IncidentController::class, 'index'])
+        ->name('incidents.index');
+
+    // Détail d'un incident
+    Route::get('/incidents/{incident}', [App\Http\Controllers\Convoyeur\IncidentController::class, 'show'])
+        ->name('incidents.show');
+
+    // Voir les incidents d'une feuille spécifique
+    Route::get('/feuilles/{feuille}/incidents', [App\Http\Controllers\Convoyeur\IncidentController::class, 'feuilleIncidents'])
+        ->name('feuilles.incidents');
+
         /*
          * Profil du convoyeur
          */
-        Route::get('/profil', [ProfilController::class,'edit'])
+        Route::get('/profil', [ConvoyeurProfilController::class,'edit'])
             ->name('profil.edit');
-        Route::put('/profil', [ProfilController::class,'update'])
+        Route::put('/profil', [ConvoyeurProfilController::class,'update'])
             ->name('profil.update');
+         Route::put('/profil/password', [ConvoyeurProfilController::class, 'updatePassword'])
+        ->name('profil.password.update');
 
 });
+
 Route::middleware(['auth-home','role:LIVREUR','no-cache'])
-     ->prefix('livreur')
+    ->prefix('livreur')
     ->name('livreur.')
     ->group(function () {
-     Route::get('/dashboard', [LivreurLivraisonController::class, 'duJour'])
+        // Tableau de bord - Affiche les statistiques + livraisons du jour
+        Route::get('/dashboard', [LivreurLivraisonController::class, 'dashboard'])
             ->name('dashboard');
 
-    //Statistiques
-    Route::get('/statistiques',[LivreurLivraisonController::class,'statistiques'])
+        // Statistiques complètes
+        Route::get('/statistiques', [LivreurLivraisonController::class, 'statistiques'])
             ->name('statistiques');
 
+        // Livraisons du jour (liste complète)
         Route::get('/livraisons/du-jour', [LivreurLivraisonController::class, 'duJour'])
             ->name('livraisons.du_jour');
 
+        // Livraisons en cours
         Route::get('/livraisons/en-cours', [LivreurLivraisonController::class, 'enCours'])
             ->name('livraisons.en_cours');
 
+        // Historique
         Route::get('/livraisons/historique', [LivreurLivraisonController::class, 'historique'])
             ->name('livraisons.historique');
 
+        // Recherche de colis
         Route::get('/colis/recherche', [LivreurLivraisonController::class, 'formRecherche'])
             ->name('colis.recherche');
-        Route::get('/colis/resultats',[LivreurLivraisonController::class,'rechercher'])
+        Route::get('/colis/resultats', [LivreurLivraisonController::class, 'rechercher'])
             ->name('colis.rechercher');
-        // Détail d'une livraison (pour le bouton Détails)
+
+        // Détail d'une livraison
         Route::get('/livraisons/{livraison}', [LivreurLivraisonController::class, 'show'])
             ->name('livraisons.show');
+
         // Marquer livrée
         Route::post('/livraisons/{livraison}/livree', [LivreurLivraisonController::class, 'marquerLivree'])
             ->name('livraisons.livree');
+
         // Marquer échec
         Route::post('/livraisons/{livraison}/echec', [LivreurLivraisonController::class, 'marquerEchec'])
             ->name('livraisons.echec');
@@ -372,6 +428,6 @@ Route::middleware(['auth-home','role:LIVREUR','no-cache'])
             ->name('profil.edit');
         Route::put('/profil', [LivreurProfilController::class, 'update'])
             ->name('profil.update');
-            Route::put('/profil/password', [LivreurProfilController::class, 'updatePassword'])
+        Route::put('/profil/password', [LivreurProfilController::class, 'updatePassword'])
             ->name('profil.password.update');
-});
+    });

@@ -165,6 +165,6 @@ class AgentController extends Controller
     {
            $agent->delete();
 
-        return redirect()->route('directeur.bureaux.index')->with('success','Agent supprimé avec succès.');//redirection vers la page index avec message de succes
+        return redirect()->route('directeur.agents.index')->with('success','Agent supprimé avec succès.');//redirection vers la page index avec message de succes
     }
 }

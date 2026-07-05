@@ -16,22 +16,50 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'role'=>RoleMiddleware::class,
-            'no-cache'=>NoCacheHeaders::class,
-            'auth-home'=>AuthenticateWithHomeRedirect::class,
+            'role' => RoleMiddleware::class,
+            'no-cache' => NoCacheHeaders::class,
+            'auth-home' => AuthenticateWithHomeRedirect::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
     })
     ->withSchedule(function (Schedule $schedule) {
-        // Tâche planifiée pour vérifier les colis à retourner
-        $schedule->command('colis:check-retours')->dailyAt('00:00');
+        // === TÂCHES PLANIFIÉES ===
 
-        // Alternative : toutes les heures
-        // $schedule->command('colis:check-retours')->hourly();
+        // 1. Vérification des colis à retourner - Tous les jours à minuit
+        $schedule->command('colis:check-retours')
+            ->dailyAt('00:00')
+            ->withoutOverlapping()
+            ->runInBackground()
+            ->emailOutputOnFailure('admin@votre-site.com');
 
-        // Alternative : toutes les 30 minutes
-        // $schedule->command('colis:check-retours')->everyThirtyMinutes();
+        // 2. Alternative : Toutes les 6 heures (si vous voulez plus de fréquence)
+        // $schedule->command('colis:check-retours')
+        //     ->everySixHours()
+        //     ->withoutOverlapping();
+
+        // 3. Alternative : À 8h, 12h, 18h (pour les horaires de bureau)
+        // $schedule->command('colis:check-retours')
+        //     ->dailyAt('08:00')
+        //     ->dailyAt('12:00')
+        //     ->dailyAt('18:00')
+        //     ->withoutOverlapping();
+
+        // 4. Alternative : Toutes les 30 minutes (pour une réactivité maximale)
+        // $schedule->command('colis:check-retours')
+        //     ->everyThirtyMinutes()
+        //     ->withoutOverlapping()
+        //     ->runInBackground();
+
+        // 5. Nettoyer les anciennes notifications (optionnel)
+        $schedule->command('notifications:clean-old')
+            ->weekly()
+            ->withoutOverlapping();
+
+        // 6. Backup de la base de données (optionnel)
+        // $schedule->command('backup:run')
+        //     ->daily()
+        //     ->at('02:00');
     })
     ->create();

@@ -29,7 +29,7 @@
 
     {{-- Cartes statistiques --}}
     <div class="row g-4 mb-4">
-        <div class="col-sm-6 col-xl-4">
+        <div class="col-sm-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between mb-3">
@@ -44,7 +44,7 @@
             </div>
         </div>
 
-        <div class="col-sm-6 col-xl-4">
+        <div class="col-sm-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #17a2b8;">
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between mb-3">
@@ -61,7 +61,7 @@
             </div>
         </div>
 
-        <div class="col-sm-6 col-xl-4">
+        <div class="col-sm-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #28a745;">
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between mb-3">
@@ -77,7 +77,110 @@
                 </div>
             </div>
         </div>
+
+        {{-- Carte INCIDENTS --}}
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #dc3545;">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="rounded p-3" style="background: rgba(220, 53, 69, 0.15);">
+                            <i class="fas fa-exclamation-triangle fa-2x" style="color: #dc3545;"></i>
+                        </div>
+                        @if($incidentsEnAttente > 0)
+                            <span class="badge bg-danger rounded-pill">
+                                {{ $incidentsEnAttente }} en attente
+                            </span>
+                        @endif
+                    </div>
+                    <h6 class="text-muted text-uppercase small mb-2">Incidents</h6>
+                    <h3 class="fw-bold mb-0" style="color: #dc3545;">
+                        {{ $totalIncidents }}
+                    </h3>
+                    <small class="text-muted">
+                        <i class="fas fa-circle text-warning me-1" style="font-size: 8px;"></i>
+                        {{ $incidentsEnAttente }} en attente
+                        @if($incidentsTraites > 0)
+                            <br><i class="fas fa-circle text-info me-1" style="font-size: 8px;"></i>
+                            {{ $incidentsTraites }} traités
+                        @endif
+                    </small>
+                </div>
+            </div>
+        </div>
     </div>
+
+    {{-- Section des incidents récents --}}
+    @if($totalIncidents > 0)
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 pt-4">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-exclamation-triangle me-2" style="color: #dc3545;"></i>
+                            <span class="fw-semibold">Mes incidents signalés</span>
+                        </div>
+                        <a href="{{ route('convoyeur.incidents.index') }}" class="btn btn-sm btn-outline-danger">
+                            Voir tous <i class="fas fa-arrow-right ms-1"></i>
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Feuille</th>
+                                    <th>Motif</th>
+                                    <th>Statut</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($incidents->take(5) as $incident)
+                                    @php
+                                        $statutBadge = match($incident->statut) {
+                                            'EN_ATTENTE' => 'bg-warning',
+                                            'TRAITE' => 'bg-info',
+                                            'RESOLU' => 'bg-success',
+                                            default => 'bg-secondary'
+                                        };
+                                        $statutIcon = match($incident->statut) {
+                                            'EN_ATTENTE' => 'fa-clock',
+                                            'TRAITE' => 'fa-spinner',
+                                            'RESOLU' => 'fa-check-circle',
+                                            default => 'fa-circle'
+                                        };
+                                    @endphp
+                                    <tr>
+                                        <td>#{{ $incident->id }}</td>
+                                        <td>
+                                            <span class="badge" style="background: rgba(255, 208, 120, 0.15); color: #b8860b;">
+                                                {{ $incident->feuilleRoute->reference ?? 'N/A' }}
+                                            </span>
+                                        </td>
+                                        <td>{{ Str::limit($incident->motif, 50) }}</td>
+                                        <td>
+                                            <span class="badge {{ $statutBadge }} px-2 py-1">
+                                                <i class="fas {{ $statutIcon }} me-1" style="font-size: 10px;"></i>
+                                                {{ $incident->statut }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <i class="far fa-calendar-alt me-1" style="color: #ffd078;"></i>
+                                            {{ $incident->created_at->format('d/m/Y H:i') }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
 
     @if($feuilles->isEmpty())
         <div class="row">
@@ -178,11 +281,18 @@
                                                         <i class="fas fa-eye"></i>
                                                     </a>
 
+                                                    {{-- BOUTON TÉLÉCHARGER PDF --}}
+                                                    <a href="{{ route('convoyeur.feuilles.download', $feuille) }}"
+                                                       class="btn btn-sm btn-outline-primary"
+                                                       title="Télécharger la feuille de route PDF">
+                                                        <i class="fas fa-file-pdf"></i>
+                                                    </a>
+
                                                     @if($feuille->etat === 'PANIFIER')
                                                         <form action="{{ route('convoyeur.feuilles.demarrer', $feuille) }}"
                                                               method="POST" class="d-inline">
                                                             @csrf
-                                                            <button type="submit" class="btn btn-sm" style="background: #28a745; color: white;">
+                                                            <button type="submit" class="btn btn-sm" style="background: #28a745; color: white;" title="Démarrer le trajet">
                                                                 <i class="fas fa-play"></i>
                                                             </button>
                                                         </form>
@@ -192,7 +302,8 @@
                                                         <button type="button"
                                                                 class="btn btn-sm btn-danger open-incident-modal"
                                                                 data-feuille-id="{{ $feuille->id }}"
-                                                                data-feuille-ref="{{ $feuille->reference }}">
+                                                                data-feuille-ref="{{ $feuille->reference }}"
+                                                                title="Signaler un incident">
                                                             <i class="fas fa-exclamation-triangle"></i>
                                                         </button>
                                                     @endif
@@ -210,7 +321,7 @@
     @endif
 </div>
 
-{{-- Modal pour signaler un incident (en dehors de la boucle) --}}
+{{-- Modal pour signaler un incident --}}
 <div class="modal fade" id="incidentModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
@@ -287,6 +398,12 @@
         color: #2c1a0a;
     }
 
+    .btn-outline-primary:hover {
+        background-color: #dc3545;
+        border-color: #dc3545;
+        color: white;
+    }
+
     .modal-content {
         border-radius: 12px;
         overflow: hidden;
@@ -318,7 +435,7 @@
 
 @push('scripts')
 <script>
-    // Gestion manuelle du modal sans Bootstrap
+    // Gestion du modal d'incident
     document.addEventListener('DOMContentLoaded', function() {
         const modal = document.getElementById('incidentModal');
         const form = document.getElementById('incidentForm');
@@ -330,16 +447,13 @@
                 const feuilleId = this.getAttribute('data-feuille-id');
                 const feuilleRef = this.getAttribute('data-feuille-ref');
 
-                // Mettre à jour le formulaire
                 form.action = `/convoyeur/feuilles/${feuilleId}/signaler-incident`;
                 feuilleRefInput.value = feuilleRef;
 
-                // Afficher le modal
                 modal.classList.add('show');
                 modal.style.display = 'block';
                 document.body.classList.add('modal-open');
 
-                // Créer un backdrop
                 const backdrop = document.createElement('div');
                 backdrop.className = 'modal-backdrop fade show';
                 document.body.appendChild(backdrop);
@@ -354,11 +468,9 @@
                 modal.style.display = 'none';
                 document.body.classList.remove('modal-open');
 
-                // Supprimer le backdrop
                 const backdrop = document.querySelector('.modal-backdrop');
                 if (backdrop) backdrop.remove();
 
-                // Reset form
                 form.reset();
             });
         });

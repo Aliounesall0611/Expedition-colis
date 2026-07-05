@@ -65,6 +65,49 @@
         </div>
     @endif
 
+    {{-- Définition des libellés --}}
+    @php
+        $etatLibelles = [
+            'EN_ATTENTE_AFFECTATION' => 'En attente d\'affectation',
+            'ASSIGNEE' => 'Assignée',
+            'EN_COURS' => 'En cours de livraison',
+            'LIVRE' => 'Livrée avec succès',
+            'ECHEC' => 'Échec de livraison',
+        ];
+
+        $etatCouleurs = [
+            'EN_ATTENTE_AFFECTATION' => 'secondary',
+            'ASSIGNEE' => 'primary',
+            'EN_COURS' => 'info',
+            'LIVRE' => 'success',
+            'ECHEC' => 'danger',
+        ];
+
+        $etatIcones = [
+            'EN_ATTENTE_AFFECTATION' => 'fa-clock',
+            'ASSIGNEE' => 'fa-check-circle',
+            'EN_COURS' => 'fa-truck',
+            'LIVRE' => 'fa-check-circle',
+            'ECHEC' => 'fa-times-circle',
+        ];
+
+        $statutColisLibelles = [
+            'LIVRE_DOMICILE' => 'Livré à domicile',
+            'ECHEC_LIVRAISON_DOM' => 'Échec de livraison',
+            'EN_LIVRAISON_DOM' => 'En cours de livraison',
+        ];
+
+        $modePaiementLibelles = [
+            'PREPAYE' => 'Prépayé',
+            'RECEPTION' => 'Paiement à la réception',
+        ];
+
+        $statutPaiementLibelles = [
+            'PAYE' => 'Payé',
+            'NON_PAYE' => 'Non payé',
+        ];
+    @endphp
+
     <div class="row g-4">
         {{-- Colonne gauche : Informations livraison --}}
         <div class="col-lg-6">
@@ -134,26 +177,9 @@
                             <span class="text-muted small">État</span>
                         </div>
                         <div class="ps-3">
-                            @php
-                                $etat = $livraison->etat;
-                                $badgeClass = match($etat) {
-                                    'ASSIGNEE' => 'bg-warning',
-                                    'EN_COURS' => 'bg-info',
-                                    'LIVRE' => 'bg-success',
-                                    'ECHEC' => 'bg-danger',
-                                    default => 'bg-secondary'
-                                };
-                                $badgeIcon = match($etat) {
-                                    'ASSIGNEE' => 'fa-clock',
-                                    'EN_COURS' => 'fa-truck',
-                                    'LIVRE' => 'fa-check-circle',
-                                    'ECHEC' => 'fa-times-circle',
-                                    default => 'fa-circle'
-                                };
-                            @endphp
-                            <span class="badge {{ $badgeClass }} px-3 py-2">
-                                <i class="fas {{ $badgeIcon }} me-1"></i>
-                                {{ $etat }}
+                            <span class="badge bg-{{ $etatCouleurs[$livraison->etat] ?? 'secondary' }} px-3 py-2">
+                                <i class="fas {{ $etatIcones[$livraison->etat] ?? 'fa-circle' }} me-1"></i>
+                                {{ $etatLibelles[$livraison->etat] ?? $livraison->etat }}
                             </span>
                         </div>
                     </div>
@@ -223,6 +249,38 @@
 
                         <div class="info-item mb-3">
                             <div class="d-flex align-items-center mb-1">
+                                <i class="fas fa-credit-card me-2" style="color: #ffd078; width: 20px;"></i>
+                                <span class="text-muted small">Mode de paiement</span>
+                            </div>
+                            <p class="fw-semibold mb-0 ps-3">
+                                @php
+                                    $modePaiement = $livraison->colis->modePaiement;
+                                    $badgePaiementClass = $modePaiement === 'PREPAYE' ? 'bg-primary' : 'bg-warning';
+                                @endphp
+                                <span class="badge {{ $badgePaiementClass }}">
+                                    {{ $modePaiementLibelles[$modePaiement] ?? $modePaiement }}
+                                </span>
+                            </p>
+                        </div>
+
+                        <div class="info-item mb-3">
+                            <div class="d-flex align-items-center mb-1">
+                                <i class="fas fa-check-circle me-2" style="color: #ffd078; width: 20px;"></i>
+                                <span class="text-muted small">Statut paiement</span>
+                            </div>
+                            <p class="fw-semibold mb-0 ps-3">
+                                @php
+                                    $statuPaiement = $livraison->colis->statuPaiement;
+                                    $badgeStatutClass = $statuPaiement === 'PAYE' ? 'bg-success' : 'bg-danger';
+                                @endphp
+                                <span class="badge {{ $badgeStatutClass }}">
+                                    {{ $statutPaiementLibelles[$statuPaiement] ?? $statuPaiement }}
+                                </span>
+                            </p>
+                        </div>
+
+                        <div class="info-item mb-3">
+                            <div class="d-flex align-items-center mb-1">
                                 <i class="fas fa-truck me-2" style="color: #ffd078; width: 20px;"></i>
                                 <span class="text-muted small">Statut colis</span>
                             </div>
@@ -235,9 +293,10 @@
                                         'EN_LIVRAISON_DOM' => 'bg-info',
                                         default => 'bg-secondary'
                                     };
+                                    $statutLibelle = $statutColisLibelles[$statutColis] ?? $statutColis;
                                 @endphp
                                 <span class="badge {{ $badgeColisClass }}">
-                                    {{ $statutColis }}
+                                    {{ $statutLibelle }}
                                 </span>
                             </div>
                         </div>
@@ -439,6 +498,11 @@
     .form-control:focus {
         border-color: #ffd078;
         box-shadow: 0 0 0 0.2rem rgba(255, 208, 120, 0.25);
+    }
+
+    .badge {
+        font-size: 0.9rem;
+        padding: 0.5rem 1rem;
     }
 
     @media (max-width: 768px) {

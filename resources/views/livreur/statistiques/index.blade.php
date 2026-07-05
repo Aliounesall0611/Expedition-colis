@@ -47,7 +47,7 @@
     {{-- Cartes statistiques --}}
     <div class="row g-4 mb-4">
         <div class="col-md-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #ffd078;">
+            <div class="card border-0 shadow-sm h-100 card-stats" style="border-top: 4px solid #ffd078; transition: all 0.3s ease;">
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between mb-3">
                         <div class="rounded p-3" style="background: rgba(255, 208, 120, 0.15);">
@@ -63,7 +63,7 @@
         </div>
 
         <div class="col-md-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #28a745;">
+            <div class="card border-0 shadow-sm h-100 card-stats" style="border-top: 4px solid #28a745; transition: all 0.3s ease;">
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between mb-3">
                         <div class="rounded p-3" style="background: rgba(40, 167, 69, 0.15);">
@@ -81,7 +81,7 @@
         </div>
 
         <div class="col-md-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #dc3545;">
+            <div class="card border-0 shadow-sm h-100 card-stats" style="border-top: 4px solid #dc3545; transition: all 0.3s ease;">
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between mb-3">
                         <div class="rounded p-3" style="background: rgba(220, 53, 69, 0.15);">
@@ -99,7 +99,7 @@
         </div>
 
         <div class="col-md-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid #17a2b8;">
+            <div class="card border-0 shadow-sm h-100 card-stats" style="border-top: 4px solid #17a2b8; transition: all 0.3s ease;">
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between mb-3">
                         <div class="rounded p-3" style="background: rgba(23, 162, 184, 0.15);">
@@ -117,7 +117,7 @@
     {{-- Graphique d'activité --}}
     <div class="row mb-4">
         <div class="col-12">
-            <div class="card border-0 shadow-sm">
+            <div class="card border-0 shadow-sm card-stats" style="transition: all 0.3s ease;">
                 <div class="card-header bg-white border-0 pt-4">
                     <div class="d-flex align-items-center">
                         <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
@@ -140,7 +140,7 @@
     {{-- Détails par zone et performance --}}
     <div class="row g-4">
         <div class="col-lg-6">
-            <div class="card border-0 shadow-sm">
+            <div class="card border-0 shadow-sm card-stats" style="transition: all 0.3s ease;">
                 <div class="card-header bg-white border-0 pt-4">
                     <h6 class="text-uppercase mb-0" style="color: #b8860b;">
                         <i class="fas fa-map-marker-alt me-2" style="color: #ffd078;"></i>Performances par zone
@@ -191,7 +191,7 @@
         </div>
 
         <div class="col-lg-6">
-            <div class="card border-0 shadow-sm">
+            <div class="card border-0 shadow-sm card-stats" style="transition: all 0.3s ease;">
                 <div class="card-header bg-white border-0 pt-4">
                     <h6 class="text-uppercase mb-0" style="color: #b8860b;">
                         <i class="fas fa-chart-pie me-2" style="color: #ffd078;"></i>Répartition des livraisons
@@ -231,13 +231,46 @@
 
 <style>
     .card {
-        transition: transform 0.2s, box-shadow 0.2s;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         border-radius: 12px !important;
+        position: relative;
+        overflow: hidden;
     }
 
-    .card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+    /* Style pour toutes les cartes avec effet de survol */
+    .card-stats {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        cursor: default;
+    }
+
+    .card-stats:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 30px rgba(255, 208, 120, 0.4), 0 2px 10px rgba(255, 208, 120, 0.2) !important;
+    }
+
+    /* Effet de brillance au survol */
+    .card-stats::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(255, 208, 120, 0.05), transparent);
+        opacity: 0;
+        transition: opacity 0.3s ease;
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .card-stats:hover::before {
+        opacity: 1;
+    }
+
+    .card-stats > * {
+        position: relative;
+        z-index: 1;
     }
 
     .progress {
@@ -250,12 +283,43 @@
     }
 
     .table tbody tr:hover {
-        background-color: rgba(255, 208, 120, 0.05);
+        background-color: rgba(255, 208, 120, 0.08);
+    }
+
+    /* Animation subtile au chargement */
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .card-stats {
+        animation: fadeInUp 0.6s ease forwards;
+    }
+
+    .card-stats:nth-child(2) {
+        animation-delay: 0.1s;
+    }
+    .card-stats:nth-child(3) {
+        animation-delay: 0.2s;
+    }
+    .card-stats:nth-child(4) {
+        animation-delay: 0.3s;
     }
 
     @media (max-width: 768px) {
         .container-fluid {
             padding: 1rem !important;
+        }
+
+        .card-stats:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(255, 208, 120, 0.4), 0 1px 8px rgba(255, 208, 120, 0.2) !important;
         }
     }
 </style>

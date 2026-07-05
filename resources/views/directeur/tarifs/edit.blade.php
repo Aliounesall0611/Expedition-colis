@@ -20,7 +20,7 @@
                                     <h1 class="h3 mb-1 fw-bold">Modifier la zone tarifaire</h1>
                                     <p class="mb-0 opacity-75">
                                         <i class="fas fa-map-marker-alt me-1"></i>
-                                        Zone : <strong>{{ $tarif_zone->nomZone }}</strong>
+                                        Zone : <strong>{{ $tarif->nomZone }}</strong>
                                     </p>
                                 </div>
                             </div>
@@ -90,7 +90,8 @@
                 </div>
 
                 <div class="card-body p-4">
-                    <form method="POST" action="{{ route('directeur.tarifs.update', $tarif_zone->id) }}" id="zoneForm">
+                    {{-- CORRECTION : Utilisation de $tarif au lieu de $tarif_zone --}}
+                    <form method="POST" action="{{ route('directeur.tarifs.update', ['tarif_zone' => $tarif->id]) }}" id="zoneForm">
                         @csrf
                         @method('PUT')
 
@@ -106,7 +107,7 @@
                                 <input type="text"
                                        name="nomZone"
                                        class="form-control @error('nomZone') is-invalid @enderror"
-                                       value="{{ old('nomZone', $tarif_zone->nomZone) }}"
+                                       value="{{ old('nomZone', $tarif->nomZone) }}"
                                        required>
                             </div>
                             @error('nomZone')
@@ -131,7 +132,7 @@
                                 <textarea name="description"
                                           class="form-control @error('description') is-invalid @enderror"
                                           rows="3"
-                                          placeholder="Ex. Zone couvrant tous les quartiers au sein de Bambey ville.">{{ old('description', $tarif_zone->description) }}</textarea>
+                                          placeholder="Ex. Zone couvrant tous les quartiers au sein de Bambey ville.">{{ old('description', $tarif->description) }}</textarea>
                             </div>
                             @error('description')
                                 <small class="text-danger">{{ $message }}</small>
@@ -157,8 +158,8 @@
 
                         {{-- Statistiques rapides (optionnel) --}}
                         @php
-                            $nbBureaux = \App\Models\Bureau::where('tarif_zone_id', $tarif_zone->id)->count();
-                            $nbRegles = $tarif_zone->regles()->count();
+                            $nbBureaux = \App\Models\Bureau::where('tarif_zone_id', $tarif->id)->count();
+                            $nbRegles = $tarif->regles()->count();
                         @endphp
                         <div class="row g-3 mb-4">
                             <div class="col-md-6">

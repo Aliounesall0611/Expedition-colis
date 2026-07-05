@@ -11,8 +11,8 @@
         <i class="fas fa-bars" style="color: white;"></i>
     </button>
 
-    <!-- Date du jour -->
-    <div class="ms-auto d-flex align-items-center me-5">
+    <!-- Date du jour centrée -->
+    <div class="d-flex justify-content-center flex-grow-1">
         <div class="text-white navbar-text" style="background: rgba(255, 255, 255, 0.1); padding: 6px 12px; border-radius: 20px;">
             <i class="fas fa-calendar-alt me-1" style="color: #ffd078;"></i>
             <span style="font-weight: 500;">{{ \Carbon\Carbon::now()->locale('fr')->translatedFormat('d F Y') }}</span>
@@ -21,26 +21,30 @@
 
     <!-- Notifications -->
     @php
+        use App\Models\Notification;
+        use App\Models\Coli;
+
         $agentPost = Auth::user()->agentPost;
+        $notificationsNonLues = 0;
+        $notificationsRecentes = collect();
+        $colisUrgents = 0;
+
         if($agentPost) {
-            $notificationsNonLues = \App\Models\Notification::where('agent_post_id', $agentPost->id)
+            // Utiliser le modèle Notification (qui pointe vers notifications_agents)
+            $notificationsNonLues = Notification::where('agent_post_id', $agentPost->id)
                 ->where('is_read', false)
                 ->count();
 
-            $notificationsRecentes = \App\Models\Notification::where('agent_post_id', $agentPost->id)
+            $notificationsRecentes = Notification::where('agent_post_id', $agentPost->id)
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
                 ->get();
 
-            // Alertes pour les badges
-            $colisUrgents = \App\Models\Coli::where('bureau_destinataire_id', $agentPost->bureau_id)
+            // Alertes pour les badges - colis urgents
+            $colisUrgents = Coli::where('bureau_destinataire_id', $agentPost->bureau_id)
                 ->where('statuCourant', 'PRET_RETRAIT_BUREAU')
                 ->where('datelimite', '<', now())
                 ->count();
-        } else {
-            $notificationsNonLues = 0;
-            $notificationsRecentes = collect();
-            $colisUrgents = 0;
         }
     @endphp
 
@@ -64,6 +68,9 @@
             style="width: 380px; max-height: 450px; overflow-y: auto; background: #2c1a0a; border: 1px solid #ffd078; border-radius: 8px;">
             <li class="dropdown-header py-2" style="background: #ffd078; color: #2c1a0a; border-radius: 8px 8px 0 0;">
                 <strong><i class="fas fa-bell me-1"></i>Notifications</strong>
+                @if($notificationsNonLues > 0)
+                    <span class="badge bg-danger ms-2">{{ $notificationsNonLues }} non lues</span>
+                @endif
             </li>
 
             @if($notificationsRecentes->isEmpty())
@@ -74,28 +81,36 @@
             @else
                 @foreach($notificationsRecentes as $notif)
                     @php
-                        $bgClass = $notif->type === 'RETOUR_URGENT' ? 'bg-danger bg-opacity-10' : 'bg-info bg-opacity-10';
                         $icon = match($notif->type) {
                             'RETOUR_URGENT' => 'fa-exclamation-triangle text-danger',
                             'DELAI_DEMAIN' => 'fa-clock text-warning',
                             'DELAI_PROCHES' => 'fa-calendar-alt text-info',
                             'RETOUR_INITIE' => 'fa-undo-alt text-primary',
-                            default => 'fa-bell'
+                            'RETOUR_RECU' => 'fa-check-circle text-success',
+                            default => 'fa-bell text-info'
                         };
                     @endphp
                     <li>
-                        <a class="dropdown-item" href="{{ $notif->lien ?? '#' }}"
+                        <a class="dropdown-item {{ $notif->is_read ? 'opacity-75' : 'fw-bold' }}"
+                           href="{{ $notif->lien ?? '#' }}"
                            style="color: white; border-bottom: 1px solid rgba(255, 208, 120, 0.1); white-space: normal; transition: all 0.2s ease;">
                             <div class="d-flex">
                                 <div class="flex-shrink-0 me-2">
                                     <i class="fas {{ $icon }} mt-1"></i>
                                 </div>
                                 <div class="flex-grow-1">
-                                    <small class="fw-bold d-block">{{ $notif->title }}</small>
+                                    <small class="d-block {{ $notif->is_read ? 'fw-normal' : 'fw-bold' }}">
+                                        {{ $notif->title }}
+                                    </small>
                                     <small class="text-muted d-block">{{ $notif->message }}</small>
                                     <small class="text-muted d-block mt-1">
                                         <i class="far fa-clock me-1"></i>
                                         {{ $notif->created_at->diffForHumans() }}
+                                        @if($notif->is_read)
+                                            <span class="badge bg-secondary ms-1">Lu</span>
+                                        @else
+                                            <span class="badge bg-primary ms-1">Nouveau</span>
+                                        @endif
                                     </small>
                                 </div>
                             </div>
@@ -105,6 +120,10 @@
             @endif
 
             <li class="dropdown-footer text-center py-2">
+                <a href="#" class="small text-decoration-none" style="color: #ffd078;">
+                    <i class="fas fa-check-double me-1"></i>Marquer tout comme lu
+                </a>
+                <span class="mx-1 text-muted">|</span>
                 <a href="{{ route('agent.retours.liste') }}" class="small text-decoration-none" style="color: #ffd078;">
                     Voir tous les retours
                 </a>
@@ -123,7 +142,7 @@
                  style="width: 32px; height: 32px; background: #ffd078; display: flex; align-items: center; justify-content: center;">
                 <i class="fas fa-user fa-sm" style="color: #2c1a0a;"></i>
             </div>
-            <span>{{ Auth::user()->nom ?? 'Agent' }}</span>
+            <span>{{ Auth::user()->prenom ?? 'Agent' }} {{ Auth::user()->nom ?? '' }}</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end"
             style="background: #2c1a0a;
@@ -267,22 +286,6 @@
     .dropdown-divider {
         margin: 6px 0;
         border-color: #eee;
-    }
-
-    /* Animation du dropdown */
-    .dropdown-menu {
-        animation: fadeIn 0.2s ease;
-    }
-
-    @keyframes fadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(-10px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
     }
 
     /* Badge de notification */

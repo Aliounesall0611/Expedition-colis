@@ -178,7 +178,7 @@ class LivreurController extends Controller
     {
         $livreur->user->delete();
         return redirect()
-               ->route('directeur.tarifs.index')
+               ->route('directeur.livreur.index')
                ->with('success','Livreur supprimé avec succès.');
     }
 }

@@ -16,8 +16,7 @@ class RegleTarifController extends Controller
             ->orderBy('poidsMin')
             ->paginate(10);
 
-        // Toutes les zones pour le select "Ajouter une règle"
-    $zones = tarif_zone::orderBy('nomZone')->get();
+        $zones = tarif_zone::orderBy('nomZone')->get();
 
         return view('directeur.tarifs.regles.index', compact('regles', 'zones'));
     }
@@ -47,14 +46,14 @@ class RegleTarifController extends Controller
 
         regle_tarif::create($data);
 
+        // CORRECTION : Rediriger vers la liste des règles au lieu des zones
         return redirect()
-            ->route('directeur.tarifs.index')
+            ->route('directeur.regles.index')
             ->with('success', "Règle de tarif enregistrée pour la zone {$tarif_zone->nomZone}.");
     }
 
     /**
      * Formulaire d'édition d'une règle.
-     *
      */
     public function edit(regle_tarif $regle_tarif)
     {
@@ -80,8 +79,9 @@ class RegleTarifController extends Controller
 
         $regle_tarif->update($data);
 
+        // CORRECTION : Rediriger vers la liste des règles au lieu des zones
         return redirect()
-            ->route('directeur.tarifs.index')
+            ->route('directeur.regles.index')
             ->with('success', 'Règle de tarif mise à jour avec succès.');
     }
 
@@ -92,8 +92,9 @@ class RegleTarifController extends Controller
     {
         $regle_tarif->delete();
 
+        // CORRECTION : Rediriger vers la liste des règles au lieu des zones
         return redirect()
-            ->route('directeur.tarifs.index')
+            ->route('directeur.regles.index')
             ->with('success', 'Règle de tarif supprimée avec succès.');
     }
 }

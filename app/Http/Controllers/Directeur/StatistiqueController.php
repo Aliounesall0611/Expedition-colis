@@ -79,7 +79,7 @@ class StatistiqueController extends Controller
 
         //Colis créés aujourd'hui et ce mois-ci
         $colisAujourdHui =  coli::whereDate('dateCreation',today())->count();
-        $colisMois = coli::whereMonth('dateCreation',now()->month())
+        $colisMois = coli::whereMonth('dateCreation',now()->month)
                             ->whereYear('dateCreation',now()->year)
                             ->count();
 

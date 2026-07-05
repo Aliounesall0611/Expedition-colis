@@ -43,7 +43,7 @@
 
         {{-- Colonne gauche : identité --}}
         <div class="col-lg-4">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card border-0 shadow-sm h-100 card-stats">
                 <div class="card-body text-center p-4">
                     {{-- Avatar --}}
                     <div class="mb-3">
@@ -125,7 +125,7 @@
 
         {{-- Colonne droite : statistiques activité --}}
         <div class="col-lg-8">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card border-0 shadow-sm h-100 card-stats">
                 <div class="card-header bg-white border-0 pt-4">
                     <div class="d-flex align-items-center">
                         <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
@@ -198,24 +198,25 @@
                         </div>
                     </div>
 
-                    {{-- Barre de progression du taux de réussite --}}
+                    {{-- Barre de progression du taux de réussite en VERT --}}
+                    @php
+                        $tauxReussite = $totalColis > 0 ? round(($colisLivres / $totalColis) * 100, 1) : 0;
+                    @endphp
                     <div class="mt-4">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <span class="text-muted small">Taux de réussite</span>
-                            <span class="fw-semibold" style="color: #b8860b;">
-                                @php
-                                    $tauxReussite = $totalColis > 0 ? round(($colisLivres / $totalColis) * 100, 1) : 0;
-                                @endphp
-                                {{ $tauxReussite }}%
+                            <span class="fw-bold fs-5" style="color: #28a745;">
+                                <i class="fas fa-check-circle me-1"></i>{{ $tauxReussite }}%
                             </span>
                         </div>
-                        <div class="progress" style="height: 8px; background-color: rgba(255, 208, 120, 0.2); border-radius: 10px;">
+                        <div class="progress" style="height: 10px; background-color: rgba(40, 167, 69, 0.15); border-radius: 10px;">
                             <div class="progress-bar" role="progressbar"
-                                 style="width: {{ $tauxReussite }}%; background: linear-gradient(90deg, #ffd078 0%, #ffc844 100%); border-radius: 10px;"
+                                 style="width: {{ $tauxReussite }}%; background: linear-gradient(90deg, #28a745 0%, #20c997 100%); border-radius: 10px; transition: width 0.8s ease;"
                                  aria-valuenow="{{ $tauxReussite }}" aria-valuemin="0" aria-valuemax="100">
                             </div>
                         </div>
-                        <div class="text-muted small mt-1">
+                        <div class="text-muted small mt-2">
+                            <i class="fas fa-info-circle me-1" style="color: #28a745;"></i>
                             {{ $colisLivres }} colis livrés sur {{ $totalColis }} traités
                         </div>
                     </div>
@@ -225,15 +226,47 @@
     </div>
 </div>
 
+@push('styles')
 <style>
     .card {
-        transition: transform 0.2s, box-shadow 0.2s;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         border-radius: 12px !important;
+        position: relative;
+        overflow: hidden;
     }
 
-    .card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+    .card-stats {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        cursor: default;
+    }
+
+    .card-stats:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 30px rgba(255, 208, 120, 0.4), 0 2px 10px rgba(255, 208, 120, 0.2) !important;
+    }
+
+    .card-stats::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(255, 208, 120, 0.05), transparent);
+        opacity: 0;
+        transition: opacity 0.3s ease;
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .card-stats:hover::before {
+        opacity: 1;
+    }
+
+    .card-stats > * {
+        position: relative;
+        z-index: 1;
     }
 
     .info-item {
@@ -243,7 +276,7 @@
     }
 
     .info-item:hover {
-        background: rgba(255, 208, 120, 0.05);
+        background: rgba(255, 208, 120, 0.08);
     }
 
     .stat-card {
@@ -253,11 +286,52 @@
 
     .stat-card:hover {
         transform: translateY(-3px);
-        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
     }
 
     .progress {
         overflow: hidden;
+        border-radius: 10px;
+    }
+
+    .progress-bar {
+        transition: width 0.8s ease;
+    }
+
+    /* Animation de pulsation pour le taux de réussite */
+    @keyframes pulseGreen {
+        0% {
+            transform: scale(1);
+        }
+        50% {
+            transform: scale(1.05);
+        }
+        100% {
+            transform: scale(1);
+        }
+    }
+
+    .fs-5.fw-bold.text-success {
+        animation: pulseGreen 2s ease-in-out infinite;
+    }
+
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .card-stats {
+        animation: fadeInUp 0.6s ease forwards;
+    }
+
+    .card-stats:nth-child(2) {
+        animation-delay: 0.1s;
     }
 
     @media (max-width: 768px) {
@@ -272,6 +346,16 @@
         .fs-2 {
             font-size: 1.75rem !important;
         }
+
+        .card-stats:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(255, 208, 120, 0.4), 0 1px 8px rgba(255, 208, 120, 0.2) !important;
+        }
+
+        .fs-5.fw-bold.text-success {
+            animation: none;
+        }
     }
 </style>
+@endpush
 @endsection

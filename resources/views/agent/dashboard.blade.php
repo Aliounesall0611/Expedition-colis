@@ -5,7 +5,7 @@
 @section('content')
 <div class="px-4 py-4 container-fluid">
 
-    {{-- En-tête avec dégradé --}}
+    {{-- En-tête --}}
     <div class="mb-4 row">
         <div class="col-12">
             <div class="border-0 shadow-sm card" style="background: linear-gradient(135deg, #2c1a0a 0%, #4a2c14 50%, #ffd078 100%);">
@@ -21,9 +21,6 @@
                                     <p class="mb-0 opacity-75">
                                         <i class="fas fa-building me-1"></i>
                                         Bureau : <strong>{{ $bureau->nom ?? 'Non affecté' }}</strong>
-                                        @if(isset($bureau->codeInterne))
-                                        ({{ $bureau->codeInterne }})
-                                        @endif
                                     </p>
                                 </div>
                             </div>
@@ -51,413 +48,328 @@
         </div>
     @else
 
-    {{-- ALERTES DE SÉCURITÉ ET RAPPELS --}}
-    @php
-        // Statistiques pour les alertes
-        $colisUrgents = \App\Models\Coli::where('bureau_destinataire_id', $bureau->id)
-            ->where('statuCourant', 'PRET_RETRAIT_BUREAU')
-            ->where('datelimite', '<', now())
-            ->count();
-
-        $colisDemain = \App\Models\Coli::where('bureau_destinataire_id', $bureau->id)
-            ->where('statuCourant', 'PRET_RETRAIT_BUREAU')
-            ->whereDate('datelimite', \Carbon\Carbon::tomorrow())
-            ->count();
-
-        $colisProches = \App\Models\Coli::where('bureau_destinataire_id', $bureau->id)
-            ->where('statuCourant', 'PRET_RETRAIT_BUREAU')
-            ->whereBetween('datelimite', [now(), now()->addDays(2)])
-            ->whereDate('datelimite', '!=', \Carbon\Carbon::tomorrow())
-            ->count();
-
-        $colisRetourEnCours = \App\Models\Coli::where('bureau_destinataire_id', $bureau->id)
-            ->where('statuCourant', 'EN_RETOUR_ORIGINE')
-            ->count();
-
-        // ALERTE : Retours arrivés au bureau d'origine
-        $retoursArrives = \App\Models\Coli::where('bureau_destinataire_id', $bureau->id)
-            ->where('statuCourant', 'ARRIVE_AU_BUREAU_DEST')
-            ->whereNotNull('dateRetourInitie')
-            ->count();
-    @endphp
-
-    {{-- Bannière d'alerte urgente (colis à retourner) --}}
-    @if($colisUrgents > 0)
-        <div class="mb-4 border-0 shadow-lg alert alert-danger alert-dismissible fade show" role="alert">
-            <div class="d-flex align-items-center">
-                <div class="p-2 bg-opacity-25 bg-danger rounded-circle me-3">
-                    <i class="text-white fas fa-exclamation-triangle fa-2x"></i>
-                </div>
-                <div>
-                    <strong class="d-block fs-5">{{ $colisUrgents }} colis urgent(s) à retourner !</strong>
-                    <small>Ces colis ont dépassé leur date limite de retrait. Un retour doit être initié immédiatement.</small>
-                </div>
-                <div class="ms-auto">
-                    <a href="{{ route('agent.retours.liste') }}" class="btn btn-danger">
-                        <i class="fas fa-undo-alt me-1"></i>Gérer les retours
-                    </a>
-                </div>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @elseif($colisDemain > 0)
-        <div class="mb-4 border-0 shadow-lg alert alert-warning alert-dismissible fade show" role="alert">
-            <div class="d-flex align-items-center">
-                <div class="p-2 bg-opacity-25 bg-warning rounded-circle me-3">
-                    <i class="text-white fas fa-clock fa-2x"></i>
-                </div>
-                <div>
-                    <strong class="d-block fs-5">{{ $colisDemain }} colis expirent demain !</strong>
-                    <small>Dernier délai pour le retrait de ces colis. Contactez les destinataires.</small>
-                </div>
-                <div class="ms-auto">
-                    <a href="{{ route('agent.colis.index', ['filter' => 'delai_proche']) }}" class="btn btn-warning">
-                        <i class="fas fa-eye me-1"></i>Voir les colis
-                    </a>
-                </div>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @elseif($colisProches > 0)
-        <div class="mb-4 border-0 shadow-lg alert alert-info alert-dismissible fade show" role="alert">
-            <div class="d-flex align-items-center">
-                <div class="p-2 bg-opacity-25 bg-info rounded-circle me-3">
-                    <i class="text-white fas fa-calendar-alt fa-2x"></i>
-                </div>
-                <div>
-                    <strong class="d-block fs-5">{{ $colisProches }} colis expirent dans les 2 jours</strong>
-                    <small>Pensez à contacter les destinataires pour les informer du retrait.</small>
-                </div>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
-
-    {{-- ALERTE : Retours arrivés au bureau d'origine --}}
-    @if($retoursArrives > 0)
-        <div class="mb-4 border-0 shadow-lg alert alert-info alert-dismissible fade show" role="alert">
-            <div class="d-flex align-items-center">
-                <i class="fas fa-undo-alt fa-2x me-3" style="color: #ffd078;"></i>
-                <div>
-                    <strong class="d-block fs-5">{{ $retoursArrives }} colis de retour arrivés</strong>
-                    <small>Ces colis sont de retour au bureau d'origine et doivent être mis en guichet.</small>
-                </div>
-                <div class="ms-auto">
-                    <a href="{{ route('agent.colis.index', ['filter' => 'retours']) }}" class="btn btn-sm" style="background: #ffd078; color: #2c1a0a;">
-                        <i class="fas fa-eye me-1"></i>Voir les retours
-                    </a>
-                </div>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
-
-    {{-- Notification de retour en cours --}}
-    @if($colisRetourEnCours > 0)
-        <div class="mb-4 border-0 shadow-sm alert alert-secondary alert-dismissible fade show" role="alert">
-            <div class="d-flex align-items-center">
-                <i class="fas fa-truck fa-2x me-3" style="color: #ffd078;"></i>
-                <div>
-                    <strong class="d-block">{{ $colisRetourEnCours }} colis en cours de retour</strong>
-                    <small>Ces colis sont actuellement en transit vers leur bureau d'origine.</small>
-                </div>
-                <div class="ms-auto">
-                    <a href="{{ route('agent.retours.liste') }}" class="btn btn-sm btn-outline-secondary">
-                        <i class="fas fa-eye me-1"></i>Suivre les retours
-                    </a>
-                </div>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
-
-    {{-- Cartes statistiques --}}
+    {{-- 4 CARTES STATISTIQUES --}}
     <div class="mb-4 row g-4">
         <div class="col-md-6 col-xl-3">
-            <div class="border-0 shadow-sm card h-100" style="border-top: 4px solid #ffd078;">
+            <div class="border-0 shadow-sm card h-100 card-stats" style="border-top: 4px solid #ffd078;">
                 <div class="card-body">
                     <div class="mb-3 d-flex align-items-center justify-content-between">
                         <div class="p-3 rounded" style="background: rgba(255, 208, 120, 0.15);">
-                            <i class="fas fa-plus-square fa-2x" style="color: #ffd078;"></i>
+                            <i class="fas fa-box fa-2x" style="color: #ffd078;"></i>
                         </div>
-                        <div class="dropdown">
-                            <button class="p-0 btn btn-link text-muted" data-bs-toggle="dropdown">
-                                <i class="fas fa-ellipsis-v"></i>
-                            </button>
-                            <div class="dropdown-menu">
-                                <a class="dropdown-item" href="{{ route('agent.colis.create') }}">
-                                    <i class="fas fa-plus me-2"></i>Nouveau colis
-                                </a>
-                            </div>
-                        </div>
+                        <span class="badge bg-light text-dark">
+                            <i class="fas fa-arrow-right me-1"></i>En attente
+                        </span>
                     </div>
-                    <h6 class="mb-2 text-muted text-uppercase small">Colis enregistrés</h6>
-                    <h3 class="mb-0 fw-bold">{{ $colisAujourdHui ?? 0 }}</h3>
-                    <small class="text-muted">Aujourd'hui</small>
+                    <h6 class="mb-2 text-muted text-uppercase small">À expédier</h6>
+                    <h3 class="mb-0 fw-bold">{{ $colisEnAttente ?? 0 }}</h3>
+                    <small class="text-muted">Colis enregistrés à expédier</small>
                 </div>
             </div>
         </div>
 
         <div class="col-md-6 col-xl-3">
-            <div class="border-0 shadow-sm card h-100" style="border-top: 4px solid #ffd078;">
+            <div class="border-0 shadow-sm card h-100 card-stats" style="border-top: 4px solid #0dcaf0;">
                 <div class="card-body">
                     <div class="mb-3 d-flex align-items-center justify-content-between">
-                        <div class="p-3 rounded" style="background: rgba(255, 208, 120, 0.15);">
-                            <i class="fas fa-truck fa-2x" style="color: #ffd078;"></i>
+                        <div class="p-3 rounded" style="background: rgba(13, 202, 240, 0.15);">
+                            <i class="fas fa-hand-holding-box fa-2x text-info"></i>
                         </div>
+                        <span class="badge bg-info text-white">
+                            <i class="fas fa-clock me-1"></i>En attente
+                        </span>
                     </div>
-                    <h6 class="mb-2 text-muted text-uppercase small">En attente d'expédition</h6>
-                    <h3 class="mb-0 fw-bold">{{ $colisEnAttenteExp ?? 0 }}</h3>
-                    <small class="text-muted">Colis à expédier</small>
+                    <h6 class="mb-2 text-muted text-uppercase small">À retirer</h6>
+                    <h3 class="mb-0 fw-bold text-info">{{ $colisARetirer ?? 0 }}</h3>
+                    <small class="text-muted">Colis arrivés au bureau</small>
                 </div>
             </div>
         </div>
 
         <div class="col-md-6 col-xl-3">
-            <div class="border-0 shadow-sm card h-100" style="border-top: 4px solid #ffd078;">
-                <div class="card-body">
-                    <div class="mb-3 d-flex align-items-center justify-content-between">
-                        <div class="p-3 rounded" style="background: rgba(255, 208, 120, 0.15);">
-                            <i class="fas fa-archive fa-2x" style="color: #ffd078;"></i>
-                        </div>
-                    </div>
-                    <h6 class="mb-2 text-muted text-uppercase small">Colis arrivés</h6>
-                    <h3 class="mb-0 fw-bold">{{ $colisArrives ?? 0 }}</h3>
-                    <small class="text-muted">Dans ce bureau</small>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6 col-xl-3">
-            <div class="border-0 shadow-sm card h-100" style="border-top: 4px solid #28a745;">
+            <div class="border-0 shadow-sm card h-100 card-stats" style="border-top: 4px solid #28a745;">
                 <div class="card-body">
                     <div class="mb-3 d-flex align-items-center justify-content-between">
                         <div class="p-3 rounded" style="background: rgba(40, 167, 69, 0.15);">
-                            <i class="fas fa-money-bill-wave fa-2x text-success"></i>
+                            <i class="fas fa-check-circle fa-2x text-success"></i>
                         </div>
+                        <span class="badge bg-success text-white">
+                            <i class="fas fa-calendar me-1"></i>{{ now()->format('M') }}
+                        </span>
                     </div>
-                    <h6 class="mb-2 text-muted text-uppercase small">Montant encaissé</h6>
-                    <h4 class="mb-0 fw-bold text-success">{{ number_format($montantPayeAujourdHui ?? 0, 0, ',', ' ') }}</h4>
-                    <small class="text-muted">F CFA aujourd'hui</small>
+                    <h6 class="mb-2 text-muted text-uppercase small">Livrés ce mois</h6>
+                    <h3 class="mb-0 fw-bold text-success">{{ $colisLivresMois ?? 0 }}</h3>
+                    <small class="text-muted">Colis remis aux destinataires</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="border-0 shadow-sm card h-100 card-stats" style="border-top: 4px solid #6f42c1;">
+                <div class="card-body">
+                    <div class="mb-3 d-flex align-items-center justify-content-between">
+                        <div class="p-3 rounded" style="background: rgba(111, 66, 193, 0.15);">
+                            <i class="fas fa-money-bill-trend-up fa-2x text-purple" style="color: #6f42c1;"></i>
+                        </div>
+                        <span class="badge" style="background: #6f42c1; color: white;">
+                            <i class="fas fa-calendar me-1"></i>{{ now()->format('M') }}
+                        </span>
+                    </div>
+                    <h6 class="mb-2 text-muted text-uppercase small">Encaissé ce mois</h6>
+                    <h4 class="mb-0 fw-bold" style="color: #6f42c1;">
+                        {{ number_format($montantMois ?? 0, 0, ',', ' ') }}
+                    </h4>
+                    <small class="text-muted">F CFA</small>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Cartes supplémentaires pour les retours --}}
+    {{-- GRAPHIQUES --}}
     <div class="mb-4 row g-4">
-        <div class="col-md-4">
-            <div class="border-0 shadow-sm card h-100" style="border-top: 4px solid #dc3545;">
-                <div class="card-body">
-                    <div class="mb-3 d-flex align-items-center justify-content-between">
-                        <div class="p-3 rounded" style="background: rgba(220, 53, 69, 0.15);">
-                            <i class="fas fa-clock fa-2x text-danger"></i>
-                        </div>
-                    </div>
-                    <h6 class="mb-2 text-muted text-uppercase small">À retourner</h6>
-                    <h3 class="mb-0 fw-bold text-danger">{{ $colisUrgents }}</h3>
-                    <small class="text-muted">Date limite dépassée</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="border-0 shadow-sm card h-100" style="border-top: 4px solid #ffc107;">
-                <div class="card-body">
-                    <div class="mb-3 d-flex align-items-center justify-content-between">
-                        <div class="p-3 rounded" style="background: rgba(255, 193, 7, 0.15);">
-                            <i class="fas fa-hourglass-half fa-2x text-warning"></i>
-                        </div>
-                    </div>
-                    <h6 class="mb-2 text-muted text-uppercase small">Expire bientôt</h6>
-                    <h3 class="mb-0 fw-bold text-warning">{{ $colisDemain + $colisProches }}</h3>
-                    <small class="text-muted">Dans les 2 jours</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="border-0 shadow-sm card h-100" style="border-top: 4px solid #17a2b8;">
-                <div class="card-body">
-                    <div class="mb-3 d-flex align-items-center justify-content-between">
-                        <div class="p-3 rounded" style="background: rgba(23, 162, 184, 0.15);">
-                            <i class="fas fa-undo-alt fa-2x text-info"></i>
-                        </div>
-                    </div>
-                    <h6 class="mb-2 text-muted text-uppercase small">Retours en cours</h6>
-                    <h3 class="mb-0 fw-bold text-info">{{ $colisRetourEnCours }}</h3>
-                    <small class="text-muted">Vers bureau d'origine</small>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Actions rapides --}}
-    <div class="mb-4 row">
-        <div class="col-12">
-            <div class="border-0 shadow-sm card">
-                <div class="p-4 card-body">
-                    <h6 class="mb-3 text-uppercase" style="color: #b8860b;">
-                        <i class="fas fa-bolt me-2"></i>Actions rapides
-                    </h6>
-                    <div class="flex-wrap gap-2 d-flex">
-                        <a href="{{ route('agent.colis.create') }}" class="btn" style="background: #ffd078; color: #2c1a0a;">
-                            <i class="fas fa-paper-plane me-2"></i>Enregistrer un colis
-                        </a>
-                        <a href="{{ route('agent.feuilles.reception.form') }}" class="btn btn-outline-secondary">
-                            <i class="fas fa-box-open me-2"></i>Enregistrer un sac reçu
-                        </a>
-                        <a href="{{ route('agent.colis.retrait.form') }}" class="btn btn-outline-secondary">
-                            <i class="fas fa-hand-holding-heart me-2"></i>Remettre un colis
-                        </a>
-                        <a href="{{ route('agent.colis.livraison.index') }}" class="btn btn-outline-secondary">
-                            <i class="fas fa-truck me-2"></i>Préparer livraison
-                        </a>
-                        <a href="{{ route('agent.tracking.form') }}" class="btn btn-outline-secondary">
-                            <i class="fas fa-search me-2"></i>Traquer un colis
-                        </a>
-                        <a href="{{ route('agent.retours.liste') }}" class="btn btn-outline-danger">
-                            <i class="fas fa-undo-alt me-2"></i>Gérer les retours
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row g-4">
-        {{-- Derniers colis --}}
-        <div class="col-lg-7">
-            <div class="border-0 shadow-sm card">
-                <div class="pt-4 bg-white border-0 card-header">
-                    <div class="d-flex justify-content-between align-items-center">
+        <div class="col-lg-6">
+            <div class="border-0 shadow-sm card card-stats">
+                <div class="card-header bg-white border-0 pt-4 d-flex justify-content-between align-items-center">
+                    <div>
                         <h6 class="mb-0 text-uppercase" style="color: #b8860b;">
-                            <i class="fas fa-clock me-2"></i>Derniers colis
+                            <i class="fas fa-chart-line me-2"></i>Évolution des colis
                         </h6>
+                        <small class="text-muted">{{ $moisActuel }} - {{ $totalColisMois ?? 0 }} colis au total</small>
+                    </div>
+                    <div class="d-flex gap-2">
                         <span class="badge" style="background: #ffd078; color: #2c1a0a;">
-                            Total : {{ $derniersColis->count() }}
+                            <i class="fas fa-calendar-day me-1"></i>{{ $jourActuel }}/{{ $joursDansMois }}
+                        </span>
+                        <span class="badge bg-light text-dark">
+                            <i class="fas fa-chart-simple me-1"></i>Moy: {{ $moyenneColisParJour ?? 0 }}/jour
                         </span>
                     </div>
                 </div>
-                <div class="p-0 card-body">
+                <div class="card-body">
+                    <canvas id="chartColisMois" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="border-0 shadow-sm card card-stats">
+                <div class="card-header bg-white border-0 pt-4 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0 text-uppercase" style="color: #b8860b;">
+                            <i class="fas fa-chart-bar me-2"></i>Évolution des paiements
+                        </h6>
+                        <small class="text-muted">{{ $moisActuel }} - {{ number_format($totalPaiementsMois ?? 0, 0, ',', ' ') }} F CFA</small>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <span class="badge" style="background: #6f42c1; color: white;">
+                            <i class="fas fa-calendar-day me-1"></i>{{ $jourActuel }}/{{ $joursDansMois }}
+                        </span>
+                        <span class="badge bg-light text-dark">
+                            <i class="fas fa-chart-simple me-1"></i>Moy: {{ number_format($moyennePaiementsParJour ?? 0, 0, ',', ' ') }}
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <canvas id="chartPaiementsMois" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+     {{-- ACTIONS RAPIDES AVEC ANIMATIONS --}}
+    <div class="mb-5">
+        <div class="d-flex align-items-center mb-3">
+            <h5 class="mb-0 text-uppercase" style="color: #b8860b; letter-spacing: 1px;">
+                <i class="fas fa-bolt me-2"></i>Actions rapides
+            </h5>
+            <div class="ms-3 flex-grow-1" style="height: 2px; background: linear-gradient(90deg, #ffd078, transparent);"></div>
+            <span class="ms-3 badge" style="background: #ffd078; color: #2c1a0a; animation: pulse-badge 2s infinite;">
+                <i class="fas fa-circle me-1" style="font-size: 8px; color: #28a745;"></i>
+                {{ \Carbon\Carbon::now()->format('H:i') }}
+            </span>
+        </div>
+
+        <div class="row g-4">
+            <!-- Action 1: Expédier un colis -->
+            <div class="col-lg-3 col-md-6">
+                <div class="action-card" data-action="expedition" onclick="handleAction('expedition')">
+                    <div class="action-icon-wrapper">
+                        <div class="action-icon">
+                            <i class="fas fa-paper-plane"></i>
+                        </div>
+                        <div class="action-ripple"></div>
+                    </div>
+                    <div class="action-content">
+                        <h6 class="action-title">Expédier</h6>
+                        <p class="action-desc">Enregistrer et expédier un colis</p>
+                        <div class="action-footer">
+                            <span class="action-shortcut">Ctrl + E</span>
+                            <span class="action-arrow">
+                                <i class="fas fa-arrow-right"></i>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="action-glow"></div>
+                </div>
+            </div>
+
+            <!-- Action 2: Retirer un colis -->
+            <div class="col-lg-3 col-md-6">
+                <div class="action-card" data-action="retrait" onclick="handleAction('retrait')">
+                    <div class="action-icon-wrapper">
+                        <div class="action-icon" style="background: linear-gradient(135deg, #0dcaf0, #0d6efd);">
+                            <i class="fas fa-hand-holding-heart"></i>
+                        </div>
+                        <div class="action-ripple" style="background: rgba(13, 202, 240, 0.3);"></div>
+                    </div>
+                    <div class="action-content">
+                        <h6 class="action-title">Retirer</h6>
+                        <p class="action-desc">Remettre un colis au destinataire</p>
+                        <div class="action-footer">
+                            <span class="action-shortcut">Ctrl + R</span>
+                            <span class="action-arrow">
+                                <i class="fas fa-arrow-right"></i>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="action-glow" style="background: radial-gradient(circle, rgba(13, 202, 240, 0.15), transparent 70%);"></div>
+                </div>
+            </div>
+
+            <!-- Action 3: Préparer un sac -->
+            <div class="col-lg-3 col-md-6">
+                <div class="action-card" data-action="sac" onclick="handleAction('sac')">
+                    <div class="action-icon-wrapper">
+                        <div class="action-icon" style="background: linear-gradient(135deg, #ffc107, #fd7e14);">
+                            <i class="fas fa-boxes"></i>
+                        </div>
+                        <div class="action-ripple" style="background: rgba(255, 193, 7, 0.3);"></div>
+                    </div>
+                    <div class="action-content">
+                        <h6 class="action-title">Préparer un sac</h6>
+                        <p class="action-desc">Regrouper les colis pour expédition</p>
+                        <div class="action-footer">
+                            <span class="action-shortcut">Ctrl + S</span>
+                            <span class="action-arrow">
+                                <i class="fas fa-arrow-right"></i>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="action-glow" style="background: radial-gradient(circle, rgba(255, 193, 7, 0.15), transparent 70%);"></div>
+                </div>
+            </div>
+
+            <!-- Action 4: Traquer un colis -->
+            <div class="col-lg-3 col-md-6">
+                <div class="action-card" data-action="tracking" onclick="handleAction('tracking')">
+                    <div class="action-icon-wrapper">
+                        <div class="action-icon" style="background: linear-gradient(135deg, #6f42c1, #e83e8c);">
+                            <i class="fas fa-search-location"></i>
+                        </div>
+                        <div class="action-ripple" style="background: rgba(111, 66, 193, 0.3);"></div>
+                    </div>
+                    <div class="action-content">
+                        <h6 class="action-title">Traquer</h6>
+                        <p class="action-desc">Suivre un colis en temps réel</p>
+                        <div class="action-footer">
+                            <span class="action-shortcut">Ctrl + T</span>
+                            <span class="action-arrow">
+                                <i class="fas fa-arrow-right"></i>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="action-glow" style="background: radial-gradient(circle, rgba(111, 66, 193, 0.15), transparent 70%);"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- MODAL DE CONFIRMATION --}}
+    <div class="modal fade" id="actionModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title" id="actionModalTitle">
+                        <i class="fas fa-info-circle me-2" style="color: #ffd078;"></i>
+                        Confirmation
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center py-4">
+                    <div class="mb-3" id="actionModalIcon">
+                        <i class="fas fa-paper-plane fa-3x" style="color: #ffd078;"></i>
+                    </div>
+                    <h6 id="actionModalMessage">Voulez-vous effectuer cette action ?</h6>
+                    <p class="text-muted small" id="actionModalDesc">Cette action est irréversible.</p>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
+                    <button type="button" class="btn" id="actionModalConfirm" style="background: #ffd078; color: #2c1a0a;">
+                        <i class="fas fa-check me-2"></i>Confirmer
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    {{-- TABLEAU DES DERNIERS COLIS --}}
+    <div class="row">
+        <div class="col-12">
+            <div class="border-0 shadow-sm card card-stats">
+                <div class="card-header bg-white border-0 pt-4 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 text-uppercase" style="color: #b8860b;">
+                        <i class="fas fa-clock me-2"></i>Derniers colis
+                    </h6>
+                    <a href="{{ route('agent.colis.index') }}" class="btn btn-sm" style="background: #ffd078; color: #2c1a0a;">
+                        Voir tous <i class="fas fa-arrow-right ms-1"></i>
+                    </a>
+                </div>
+                <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table mb-0 align-middle table-hover">
+                        <table class="table mb-0 align-middle">
                             <thead class="table-light">
                                 <tr>
                                     <th class="small text-uppercase">Référence</th>
                                     <th class="small text-uppercase">Contenu</th>
-                                    <th class="small text-uppercase">Poids</th>
                                     <th class="small text-uppercase">Statut</th>
-                                    <th class="small text-uppercase">Date limite</th>
+                                    <th class="small text-uppercase">Date</th>
                                     <th class="text-end small text-uppercase">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($derniersColis as $c)
                                     @php
-                                        $status = $c->statuCourant;
-                                        $badgeClass = match ($status) {
+                                        $badgeClass = match ($c->statuCourant) {
                                             'ENREGISTRE'               => 'bg-secondary',
                                             'EN_EXPEDITION'            => 'bg-info',
                                             'ARRIVE_AU_BUREAU_DEST',
                                             'PRET_RETRAIT_BUREAU'      => 'bg-primary',
-                                            'LIVRE_BUREAU',
-                                            'LIVRE_DOMICILE'           => 'bg-success',
-                                            'ECHEC_LIVRAISON_DOM',
-                                            'EN_RETOUR_ORIGINE',
-                                            'RETOURNE_ORIGINE'         => 'bg-danger',
+                                            'LIVRE_BUREAU'             => 'bg-success',
                                             default                    => 'bg-light text-dark',
                                         };
-                                        $estDepasse = $c->datelimite && \Carbon\Carbon::parse($c->datelimite)->isPast() && $c->statuCourant === 'PRET_RETRAIT_BUREAU';
                                     @endphp
                                     <tr>
                                         <td class="fw-semibold small">{{ $c->reference }}</td>
-                                        <td class="small">{{ Str::limit($c->contenu, 30) }}</td>
-                                        <td class="small">{{ $c->poids }} kg</td>
+                                        <td class="small">{{ Str::limit($c->contenu, 25) }}</td>
                                         <td>
                                             <span class="badge {{ $badgeClass }}">
-                                                <i class="fas fa-circle me-1" style="font-size: 6px;"></i>
                                                 {{ $c->statuCourantLabel ?? $c->statuCourant }}
                                             </span>
-                                            @if($estDepasse)
-                                                <span class="badge bg-danger ms-1">
-                                                    <i class="fas fa-exclamation-triangle"></i> Retour
-                                                </span>
-                                            @endif
                                         </td>
-                                        <td class="small">
-                                            {{ $c->datelimite?->format('d/m/Y') ?? '-' }}
-                                            @if($estDepasse)
-                                                <span class="text-danger">(Dépassé)</span>
-                                            @endif
-                                        </td>
+                                        <td class="small">{{ $c->created_at?->format('d/m/Y H:i') ?? '-' }}</td>
                                         <td class="text-end">
                                             <a href="{{ route('agent.colis.show', $c) }}"
-                                               class="btn btn-sm"
-                                               style="background: #ffd078; color: #2c1a0a;">
-                                                <i class="fas fa-eye me-1"></i>Voir
+                                               class="btn btn-sm btn-outline-secondary">
+                                                <i class="fas fa-eye"></i>
                                             </a>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="6" class="py-4 text-center text-muted">
+                                        <td colspan="5" class="py-4 text-center text-muted">
                                             <i class="mb-2 fas fa-inbox fa-2x d-block"></i>
-                                            Aucun colis pour le moment
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                @if($derniersColis->count() > 0)
-                <div class="pt-0 pb-4 bg-white border-0 card-footer">
-                    <a href="{{ route('agent.colis.index') }}" class="btn btn-link text-decoration-none" style="color: #b8860b;">
-                        Voir tous les colis <i class="fas fa-arrow-right ms-1"></i>
-                    </a>
-                </div>
-                @endif
-            </div>
-        </div>
-
-        {{-- Derniers paiements --}}
-        <div class="col-lg-5">
-            <div class="border-0 shadow-sm card">
-                <div class="pt-4 bg-white border-0 card-header">
-                    <h6 class="mb-0 text-uppercase" style="color: #b8860b;">
-                        <i class="fas fa-credit-card me-2"></i>Derniers paiements
-                    </h6>
-                </div>
-                <div class="p-0 card-body">
-                    <div class="table-responsive">
-                        <table class="table mb-0 align-middle table-hover">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="small text-uppercase">Colis</th>
-                                    <th class="small text-uppercase">Montant</th>
-                                    <th class="small text-uppercase">Date</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($derniersPaiements ?? [] as $p)
-                                    <td>
-                                        <td class="small fw-semibold">{{ optional($p->colis)->reference ?? '-' }}</td>
-                                        <td class="small text-success fw-semibold">{{ number_format($p->montant, 0, ',', ' ') }} F CFA</td>
-                                        <td class="small">
-                                            @php
-                                                $date = $p->datePaiement ?? $p->created_at;
-                                            @endphp
-                                            @if($date instanceof \Carbon\Carbon)
-                                                {{ $date->format('d/m/Y H:i') }}
-                                            @else
-                                                {{ $date }}
-                                            @endif
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="3" class="py-4 text-center text-muted">
-                                            <i class="mb-2 fas fa-receipt fa-2x d-block"></i>
-                                            Aucun paiement enregistré
+                                            Aucun colis
                                         </td>
                                     </tr>
                                 @endforelse
@@ -471,64 +383,592 @@
     @endif
 </div>
 
+{{-- SCRIPTS POUR LES GRAPHIQUES ET ANIMATIONS --}}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// ============================================
+// FONCTION GLOBALE POUR GÉRER LES ACTIONS
+// ============================================
+function handleAction(action) {
+    const routes = {
+        expedition: '{{ route("agent.colis.create") }}',
+        retrait: '{{ route("agent.colis.retrait.form") }}',
+        sac: '{{ route("agent.feuilles.create") }}',  // ← Correction : préparation de sac
+        tracking: '{{ route("agent.tracking.form") }}'
+    };
+
+    const icons = {
+        expedition: 'fa-paper-plane',
+        retrait: 'fa-hand-holding-heart',
+        sac: 'fa-boxes',
+        tracking: 'fa-search-location'
+    };
+
+    const colors = {
+        expedition: '#ffd078',
+        retrait: '#0dcaf0',
+        sac: '#ffc107',
+        tracking: '#6f42c1'
+    };
+
+    const titles = {
+        expedition: 'Expédier un colis',
+        retrait: 'Retirer un colis',
+        sac: 'Préparer un sac de colis',
+        tracking: 'Traquer un colis'
+    };
+
+    const descriptions = {
+        expedition: 'Vous allez être redirigé vers le formulaire d\'expédition.',
+        retrait: 'Vous allez être redirigé vers le formulaire de retrait.',
+        sac: 'Vous allez être redirigé vers le formulaire de préparation de sac.',
+        tracking: 'Vous allez être redirigé vers le formulaire de tracking.'
+    };
+
+    // Animation de la carte cliquée
+    const card = document.querySelector(`.action-card[data-action="${action}"]`);
+    if (card) {
+        card.style.transform = 'scale(0.95)';
+        card.style.transition = 'transform 0.15s';
+        setTimeout(() => {
+            card.style.transform = 'scale(1)';
+        }, 150);
+    }
+
+    // Affichage du modal avec animation
+    const modal = new bootstrap.Modal(document.getElementById('actionModal'));
+    const modalIcon = document.getElementById('actionModalIcon');
+    const modalTitle = document.getElementById('actionModalTitle');
+    const modalMessage = document.getElementById('actionModalMessage');
+    const modalDesc = document.getElementById('actionModalDesc');
+    const modalConfirm = document.getElementById('actionModalConfirm');
+
+    // Mise à jour du contenu
+    modalIcon.innerHTML = `<i class="fas ${icons[action]} fa-3x" style="color: ${colors[action]};"></i>`;
+    modalTitle.innerHTML = `<i class="fas fa-info-circle me-2" style="color: ${colors[action]};"></i>${titles[action]}`;
+    modalMessage.textContent = `Voulez-vous ${titles[action].toLowerCase()} ?`;
+    modalDesc.textContent = descriptions[action] || 'Cette action vous redirigera vers le formulaire correspondant.';
+    modalConfirm.style.background = colors[action];
+    modalConfirm.style.color = '#fff';
+    modalConfirm.style.border = 'none';
+
+    // Action de confirmation
+    modalConfirm.onclick = function() {
+        this.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Redirection...';
+        this.disabled = true;
+
+        setTimeout(() => {
+            window.location.href = routes[action];
+        }, 500);
+    };
+
+    modal.show();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // ============================================
+    // DONNÉES DU MOIS
+    // ============================================
+    const colisMois = @json($graphColisMois ?? []);
+    const paiementsMois = @json($graphPaiementsMois ?? []);
+    const colisParSemaine = @json($graphColisParSemaine ?? []);
+    const paiementsParSemaine = @json($graphPaiementsParSemaine ?? []);
+
+    // ============================================
+    // GRAPHIQUE 1: Évolution des colis (Ligne)
+    // ============================================
+    const ctx1 = document.getElementById('chartColisMois');
+    if (ctx1) {
+        new Chart(ctx1.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: colisMois.map(item => item.jour),
+                datasets: [{
+                    label: 'Colis enregistrés',
+                    data: colisMois.map(item => item.total),
+                    borderColor: '#ffd078',
+                    backgroundColor: 'rgba(255, 208, 120, 0.1)',
+                    tension: 0.4,
+                    fill: true,
+                    pointBackgroundColor: '#ffd078',
+                    pointBorderColor: '#2c1a0a',
+                    pointRadius: colisMois.map((item) => item.total > 0 ? 4 : 2),
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const jour = colisMois[context.dataIndex];
+                                return `${jour.total} colis le ${jour.jour} ${jour.jourSemaine}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            maxTicksLimit: 15,
+                            font: { size: 10 }
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1 }
+                    }
+                }
+            }
+        });
+    }
+
+    // ============================================
+    // GRAPHIQUE 2: Évolution des paiements (Barres)
+    // ============================================
+    const ctx2 = document.getElementById('chartPaiementsMois');
+    if (ctx2) {
+        new Chart(ctx2.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: paiementsMois.map(item => item.jour),
+                datasets: [{
+                    label: 'Montant encaissé (F CFA)',
+                    data: paiementsMois.map(item => item.montant),
+                    backgroundColor: paiementsMois.map((item) => {
+                        return item.montant > 0
+                            ? 'rgba(111, 66, 193, 0.7)'
+                            : 'rgba(111, 66, 193, 0.1)';
+                    }),
+                    borderColor: '#6f42c1',
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const jour = paiementsMois[context.dataIndex];
+                                return `${jour.montant.toLocaleString()} F CFA le ${jour.jour} ${jour.jourSemaine}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            maxTicksLimit: 15,
+                            font: { size: 10 }
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return value.toLocaleString() + ' F';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // ============================================
+    // GRAPHIQUE 3: Comparaison hebdomadaire
+    // ============================================
+    const ctx3 = document.getElementById('chartComparaisonSemaine');
+    if (ctx3) {
+        new Chart(ctx3.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: colisParSemaine.map(item => `${item.semaine} (${item.debut}-${item.fin})`),
+                datasets: [
+                    {
+                        label: 'Colis',
+                        data: colisParSemaine.map(item => item.total),
+                        backgroundColor: 'rgba(255, 208, 120, 0.7)',
+                        borderColor: '#ffd078',
+                        borderWidth: 2,
+                        borderRadius: 4,
+                        order: 1
+                    },
+                    {
+                        label: 'Paiements (×1000 F)',
+                        data: paiementsParSemaine.map(item => Math.round(item.montant / 1000)),
+                        backgroundColor: 'rgba(111, 66, 193, 0.7)',
+                        borderColor: '#6f42c1',
+                        borderWidth: 2,
+                        borderRadius: 4,
+                        order: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            padding: 20
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                if (context.datasetIndex === 0) {
+                                    return `${context.raw} colis`;
+                                } else {
+                                    const montant = context.raw * 1000;
+                                    return `${montant.toLocaleString()} F CFA`;
+                                }
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                if (value >= 1000) {
+                                    return (value / 1000) + 'k';
+                                }
+                                return value;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // ============================================
+    // ANIMATIONS DES ACTIONS RAPIDES
+    // ============================================
+    const actionCards = document.querySelectorAll('.action-card');
+
+    actionCards.forEach(card => {
+        // Animation au survol - Ripple effect
+        card.addEventListener('mouseenter', function(e) {
+            const ripple = this.querySelector('.action-ripple');
+            if (ripple) {
+                const rect = this.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                ripple.style.left = x + 'px';
+                ripple.style.top = y + 'px';
+                ripple.style.transform = 'scale(1)';
+                ripple.style.opacity = '1';
+
+                setTimeout(() => {
+                    ripple.style.transform = 'scale(4)';
+                    ripple.style.opacity = '0';
+                }, 100);
+            }
+        });
+    });
+
+    // Raccourcis clavier
+    document.addEventListener('keydown', function(e) {
+        if (e.ctrlKey) {
+            switch(e.key.toLowerCase()) {
+                case 'e':
+                    e.preventDefault();
+                    handleAction('expedition');
+                    break;
+                case 'r':
+                    e.preventDefault();
+                    handleAction('retrait');
+                    break;
+                case 's':
+                    e.preventDefault();
+                    handleAction('sac');
+                    break;
+                case 't':
+                    e.preventDefault();
+                    handleAction('tracking');
+                    break;
+            }
+        }
+    });
+});
+</script>
+{{-- STYLES AVANCÉS --}}
 <style>
-    .card {
-        transition: transform 0.2s, box-shadow 0.2s;
-        border-radius: 12px !important;
+    /* ============================================
+       ACTIONS RAPIDES
+       ============================================ */
+    .action-card {
+        position: relative;
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem 1.25rem;
+        cursor: pointer;
+        overflow: hidden;
+        transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        height: 100%;
+        min-height: 180px;
+        display: flex;
+        flex-direction: column;
+        user-select: none;
     }
 
-    .card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+    .action-card:hover {
+        transform: translateY(-8px) scale(1.02);
+        box-shadow: 0 12px 40px rgba(255, 208, 120, 0.25), 0 4px 20px rgba(0, 0, 0, 0.08);
+        border-color: #ffd078;
     }
 
-    .btn-outline-secondary:hover {
-        background-color: #ffd078;
+    .action-card:active {
+        transform: scale(0.96);
+        transition-duration: 0.1s;
+    }
+
+    .action-icon-wrapper {
+        position: relative;
+        margin-bottom: 1rem;
+        display: inline-block;
+    }
+
+    .action-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #ffd078, #f0a500);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        color: white;
+        transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        position: relative;
+        z-index: 2;
+        animation: icon-float 3s ease-in-out infinite;
+    }
+
+    .action-card:hover .action-icon {
+        transform: scale(1.1) rotate(-5deg);
+        box-shadow: 0 8px 24px rgba(255, 208, 120, 0.4);
+    }
+
+    .action-ripple {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: rgba(255, 208, 120, 0.3);
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 0;
+        transition: none;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    .action-content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .action-title {
+        font-weight: 700;
+        color: #2c1a0a;
+        margin-bottom: 0.25rem;
+        font-size: 1.1rem;
+        letter-spacing: 0.3px;
+    }
+
+    .action-desc {
+        font-size: 0.85rem;
+        color: #6c757d;
+        margin-bottom: 0.75rem;
+        flex: 1;
+    }
+
+    .action-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: auto;
+        padding-top: 0.75rem;
+        border-top: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .action-shortcut {
+        font-size: 0.7rem;
+        background: #f8f9fa;
+        padding: 0.2rem 0.6rem;
+        border-radius: 6px;
+        color: #6c757d;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        border: 1px solid #e9ecef;
+        transition: all 0.3s;
+    }
+
+    .action-card:hover .action-shortcut {
+        background: #ffd078;
         border-color: #ffd078;
         color: #2c1a0a;
     }
 
-    .table tbody tr {
-        transition: background-color 0.2s;
+    .action-arrow {
+        color: #dee2e6;
+        transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        font-size: 0.9rem;
+    }
+
+    .action-card:hover .action-arrow {
+        color: #ffd078;
+        transform: translateX(6px);
+    }
+
+    .action-glow {
+        position: absolute;
+        top: -50%;
+        right: -50%;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(circle, rgba(255, 208, 120, 0.08), transparent 70%);
+        border-radius: 50%;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.6s ease;
+        z-index: 0;
+    }
+
+    .action-card:hover .action-glow {
+        opacity: 1;
+    }
+
+    /* Animations */
+    @keyframes icon-float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-6px); }
+    }
+
+    @keyframes pulse-badge {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.6; }
+    }
+
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Cartes stats */
+    .card-stats {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        border-radius: 12px !important;
+        overflow: hidden;
+    }
+
+    .card-stats:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1) !important;
     }
 
     .table tbody tr:hover {
-        background-color: rgba(255, 208, 120, 0.05);
+        background-color: rgba(255, 208, 120, 0.08);
     }
 
-    .alert {
-        border-left: 4px solid;
-        border-radius: 12px;
+    .card-stats {
+        animation: fadeInUp 0.6s ease forwards;
     }
 
-    .alert-danger {
-        border-left-color: #dc3545;
+    .card-stats:nth-child(2) { animation-delay: 0.1s; }
+    .card-stats:nth-child(3) { animation-delay: 0.2s; }
+    .card-stats:nth-child(4) { animation-delay: 0.3s; }
+
+    .action-card:nth-child(1) { animation: fadeInUp 0.5s ease forwards; }
+    .action-card:nth-child(2) { animation: fadeInUp 0.6s ease forwards; }
+    .action-card:nth-child(3) { animation: fadeInUp 0.7s ease forwards; }
+    .action-card:nth-child(4) { animation: fadeInUp 0.8s ease forwards; }
+
+    /* Modal personnalisé */
+    .modal-content {
+        border-radius: 16px;
+        border: none;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
     }
 
-    .alert-warning {
-        border-left-color: #ffc107;
+    .modal-header {
+        padding: 1.5rem 1.5rem 0;
     }
 
-    .alert-info {
-        border-left-color: #17a2b8;
+    .modal-body {
+        padding: 1.5rem;
     }
 
-    .alert-secondary {
-        border-left-color: #ffd078;
+    .modal-footer {
+        padding: 0 1.5rem 1.5rem;
+    }
+
+    #actionModalConfirm {
+        padding: 0.6rem 1.8rem;
+        border-radius: 10px;
+        font-weight: 600;
+        transition: all 0.3s;
+    }
+
+    #actionModalConfirm:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(255, 208, 120, 0.4);
+    }
+
+    #actionModalConfirm:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+        transform: none !important;
     }
 
     @media (max-width: 768px) {
-        .container-fluid {
-            padding: 1rem !important;
+        .action-card {
+            min-height: 150px;
+            padding: 1.25rem 1rem;
         }
 
-        .alert .d-flex {
-            flex-direction: column;
-            text-align: center;
+        .action-icon {
+            width: 48px;
+            height: 48px;
+            font-size: 1.2rem;
         }
 
-        .alert .ms-auto {
-            margin-top: 10px;
+        .action-title {
+            font-size: 1rem;
+        }
+
+        .action-desc {
+            font-size: 0.8rem;
         }
     }
 </style>

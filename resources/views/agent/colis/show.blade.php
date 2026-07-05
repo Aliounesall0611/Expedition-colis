@@ -71,7 +71,14 @@
                                 </span>
                             </div>
 
-                            <div class="d-flex gap-2">
+                            <div class="d-flex gap-2 flex-wrap justify-content-end">
+                                {{-- ⭐ NOUVEAU BOUTON : Télécharger le reçu PDF --}}
+                                <a href="{{ route('agent.colis.download-recu', $coli) }}"
+                                   class="btn btn-success btn-sm"
+                                   target="_blank">
+                                    <i class="fas fa-file-pdf me-1"></i> Reçu PDF
+                                </a>
+
                                 @if($coli->statuCourant === 'ENREGISTRE')
                                     <a href="{{ route('agent.colis.edit', $coli) }}" class="btn btn-light btn-sm">
                                         <i class="fas fa-edit me-1"></i> Modifier
@@ -387,6 +394,16 @@
         color: #2c1a0a;
     }
 
+    .btn-success {
+        background-color: #28a745;
+        border-color: #28a745;
+    }
+
+    .btn-success:hover {
+        background-color: #218838;
+        border-color: #1e7e34;
+    }
+
     @media (max-width: 768px) {
         .container-fluid {
             padding: 1rem !important;
@@ -394,6 +411,10 @@
 
         .fs-5 {
             font-size: 1rem !important;
+        }
+
+        .d-flex.gap-2 {
+            gap: 0.5rem !important;
         }
     }
 </style>

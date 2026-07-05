@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\agent_post;
 use App\Models\coli;
-use App\Models\NotificationAgent;
+use App\Models\Notification;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 
@@ -103,7 +103,7 @@ class CheckColisRetours extends Command
             ->get();
 
         foreach ($agents as $agent) {
-            NotificationAgent::create([
+            Notification::create([
                 'agent_post_id' => $agent->id,
                 'type' => $type,
                 'title' => $data['title'],
