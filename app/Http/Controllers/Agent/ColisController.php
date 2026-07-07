@@ -154,7 +154,7 @@ class ColisController extends Controller
             'modeRetrait'             => $data['modeRetrait'],
             'dateCreation'            => Carbon::now()->toDateString(),
             'dateArriveDest'          => Carbon::now()->toDateString(),
-            'datelimite'              => Carbon::now()->addMinutes(1)->toDateString(),
+            'datelimite'              => Carbon::now()->addDays(5)->toDateString(),
             'modePaiement'            => $data['modePaiement'],
             'statuPaiement'           => 'NON_PAYE',
             'montant'                 => $montant,
@@ -713,7 +713,7 @@ class ColisController extends Controller
             ->where('statuCourant', 'ARRIVE_AU_BUREAU_DEST')
             ->update([
                 'statuCourant' => 'PRET_RETRAIT_BUREAU',
-                'datelimite' => Carbon::now()->addMinutes(1)->toDateString(),
+                'datelimite' => Carbon::now()->addDays(5)->toDateString(),
             ]);
 
         return back()->with('success', "$count colis mis à disposition au guichet.");

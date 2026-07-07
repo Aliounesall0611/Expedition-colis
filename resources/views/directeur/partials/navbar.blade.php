@@ -96,7 +96,9 @@
                        border-radius: 8px;
                        box-shadow: 0 5px 15px rgba(0,0,0,0.3);
                        padding: 8px 0;
-                       min-width: 180px;">
+                       min-width: 200px;">
+
+                {{-- Mon profil --}}
                 <li>
                     <a class="dropdown-item" href="{{ route('directeur.profil.edit') }}"
                        style="color: #fff;
@@ -108,7 +110,24 @@
                         Mon profil
                     </a>
                 </li>
+
+                {{-- Historique des statuts --}}
+                <li>
+                    <a class="dropdown-item" href="{{ route('directeur.historique-statuts.index') }}"
+                       style="color: #fff;
+                              background: transparent;
+                              transition: all 0.2s ease;
+                              padding: 10px 20px;
+                              font-size: 14px;">
+                        <i class="fas fa-history me-2" style="color: #ffd078; width: 18px;"></i>
+                        Historique des statuts
+                    </a>
+                </li>
+
+                {{-- Séparateur --}}
                 <li><hr class="dropdown-divider" style="border-color: #ffd078; opacity: 0.2; margin: 5px 0;"></li>
+
+                {{-- Déconnexion --}}
                 <li>
                     <a class="dropdown-item" href="{{ route('logout') }}"
                        style="color: #fff;
@@ -142,7 +161,7 @@
         z-index: 1000;
     }
 
-    /* Effet au survol des items du dropdown - MÊME EFFET QUE L'AGENT */
+    /* Effet au survol des items du dropdown */
     .dropdown-item:hover {
         background: linear-gradient(90deg, #4a2c14 0%, #ffd078 100%) !important;
         color: #2c1a0a !important;

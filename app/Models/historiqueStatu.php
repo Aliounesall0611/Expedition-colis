@@ -9,17 +9,20 @@ class historiqueStatu extends Model
 {
     use HasFactory;
 
+    protected $table = 'historique_status';
+
     protected $fillable = [
-        'colis_id',
+        'coli_id',
         'user_id',
-        'ancien_statut',
-        'nouveau_statut',
+        'statut',
         'commentaire',
         'date',
+        'heure',
     ];
 
+    // Relation avec le colis (modèle Coli)
     public function colis(){
-         return $this->belongsTo(coli::class);
+        return $this->belongsTo(coli::class, 'coli_id');
     }
     public function user(){
         return $this->belongsTo(User::class);

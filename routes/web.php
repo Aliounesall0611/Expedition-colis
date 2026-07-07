@@ -32,6 +32,7 @@ use App\Http\Controllers\Convoyeur\ConvoyeurDashboardController;
 use App\Http\Controllers\Directeur\IncidentController;
 use App\Http\Controllers\PublicTarifController;
 use App\Http\Controllers\PublicTrackingController;
+use App\Http\Controllers\Directeur\HistoriqueStatutController;
 
 //test de mot de passe oublier
 Route::get('/test-mail', function () {
@@ -185,8 +186,11 @@ Route::middleware(['auth-home','role:DIRECTEUR','no-cache'])
     Route::get('/incidents/export', [IncidentController::class, 'export'])->name('incidents.export');
     Route::get('/incidents/statistiques', [IncidentController::class, 'statistiques'])->name('incidents.statistiques');
 
-
-
+    // route pour l'historique des statuts
+    Route::get('/historique-statuts', [HistoriqueStatutController::class, 'index'])
+    ->name('historique-statuts.index');
+    Route::get('/historique-statuts/{id}', [HistoriqueStatutController::class, 'show'])
+    ->name('historique-statuts.show');
 
         /*
          * Profil du directeur

@@ -11739,4 +11739,17 @@ a.bottom-text-w3ls {
     }
 }
 
+/* public/css/feuille-route-pdf.css */
+@page {
+    margin: 0.5cm;
+    size: A4 portrait;
+}
+
+body {
+    font-family: 'DejaVu Sans', 'Helvetica', sans-serif;
+    font-size: 11px;
+}
+
+/* ... autres styles ... */
+
 /* //responsive */
