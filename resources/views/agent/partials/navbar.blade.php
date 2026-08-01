@@ -1,3 +1,30 @@
+@php
+    use Illuminate\Support\Str;
+    use App\Models\Notification;
+    use App\Models\coli;
+
+    $agentPost = auth()->user()->agentPost;
+    $notificationsNonLues = 0;
+    $notificationsRecentes = collect();
+    $colisUrgents = 0;
+
+    if($agentPost) {
+        $notificationsNonLues = Notification::where('agent_post_id', $agentPost->id)
+            ->where('is_read', false)
+            ->count();
+
+        $notificationsRecentes = Notification::where('agent_post_id', $agentPost->id)
+            ->orderBy('created_at', 'desc')
+            ->limit(5)
+            ->get();
+
+        $colisUrgents = coli::where('bureau_destinataire_id', $agentPost->bureau_id)
+            ->where('statuCourant', 'PRET_RETRAIT_BUREAU')
+            ->where('datelimite', '<', now())
+            ->count();
+    }
+@endphp
+
 <nav class="sb-topnav navbar navbar-expand navbar-dark" style="background: linear-gradient(90deg, #2c1a0a 0%, #4a2c14 50%, #ffd078 100%);">
     <!-- Navbar Brand -->
     <a class="navbar-brand ps-3" href="{{ route('agent.dashboard') }}" style="transition: all 0.3s ease;">
@@ -20,34 +47,6 @@
     </div>
 
     <!-- Notifications -->
-    @php
-        use App\Models\Notification;
-        use App\Models\Coli;
-
-        $agentPost = Auth::user()->agentPost;
-        $notificationsNonLues = 0;
-        $notificationsRecentes = collect();
-        $colisUrgents = 0;
-
-        if($agentPost) {
-            // Utiliser le modèle Notification (qui pointe vers notifications_agents)
-            $notificationsNonLues = Notification::where('agent_post_id', $agentPost->id)
-                ->where('is_read', false)
-                ->count();
-
-            $notificationsRecentes = Notification::where('agent_post_id', $agentPost->id)
-                ->orderBy('created_at', 'desc')
-                ->limit(5)
-                ->get();
-
-            // Alertes pour les badges - colis urgents
-            $colisUrgents = Coli::where('bureau_destinataire_id', $agentPost->bureau_id)
-                ->where('statuCourant', 'PRET_RETRAIT_BUREAU')
-                ->where('datelimite', '<', now())
-                ->count();
-        }
-    @endphp
-
     <li class="nav-item dropdown me-2">
         <a class="nav-link dropdown-toggle position-relative" href="#" id="notificationsDropdown"
            role="button" data-bs-toggle="dropdown" aria-expanded="false" style="color: white;">
@@ -142,7 +141,8 @@
                  style="width: 32px; height: 32px; background: #ffd078; display: flex; align-items: center; justify-content: center;">
                 <i class="fas fa-user fa-sm" style="color: #2c1a0a;"></i>
             </div>
-            <span>{{ Auth::user()->prenom ?? 'Agent' }} {{ Auth::user()->nom ?? '' }}</span>
+            {{-- ✅ CORRECTION : auth()->user() au lieu de Auth::user() --}}
+            <span>{{ auth()->user()->prenom ?? 'Agent' }} {{ auth()->user()->nom ?? '' }}</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end"
             style="background: #2c1a0a;

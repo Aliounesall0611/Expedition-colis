@@ -35,4 +35,50 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | ORANGE MONEY CONFIGURATION
+    |--------------------------------------------------------------------------
+    |
+    | Configuration pour l'intégration du paiement mobile Orange Money
+    |
+    */
+    'orange_money' => [
+        'api_key' => env('ORANGE_MONEY_API_KEY'),
+        'api_secret' => env('ORANGE_MONEY_API_SECRET'),
+        'base_url' => env('ORANGE_MONEY_BASE_URL', 'https://api.orange.com'),
+        'token_url' => env('ORANGE_MONEY_TOKEN_URL', 'https://api.orange.com/token'),
+        'merchant_id' => env('ORANGE_MONEY_MERCHANT_ID'),
+        'webhook_secret' => env('ORANGE_MONEY_WEBHOOK_SECRET'),
+        'sandbox' => env('ORANGE_MONEY_SANDBOX', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | WAVE CONFIGURATION
+    |--------------------------------------------------------------------------
+    |
+    | Configuration pour l'intégration du paiement mobile Wave
+    |
+    */
+    'wave' => [
+        'api_key' => env('WAVE_API_KEY'),
+        'api_secret' => env('WAVE_API_SECRET'),
+        'base_url' => env('WAVE_BASE_URL', 'https://api.wave.com'),
+        'webhook_secret' => env('WAVE_WEBHOOK_SECRET'),
+        'sandbox' => env('WAVE_SANDBOX', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | WEBHOOK SECURITY CONFIGURATION
+    |--------------------------------------------------------------------------
+    |
+    | Configuration pour la sécurité des webhooks
+    |
+    */
+    'webhook' => [
+        'secret' => env('WEBHOOK_SECRET'),
+    ],
+
 ];

@@ -1,4 +1,5 @@
 <?php
+// app/Http/Controllers/Convoyeur/ConvoyeurFeuilleController.php
 
 namespace App\Http\Controllers\Convoyeur;
 
@@ -6,44 +7,64 @@ use App\Http\Controllers\Controller;
 use App\Models\coli;
 use App\Models\feuilleRoute;
 use App\Models\Incident;
+use App\Models\historiqueStatu;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 // use SimpleSoftwareIO\QrCode\Facades\QrCode; // COMMENTÉ POUR ÉVITER L'ERREUR
 
 class ConvoyeurFeuilleController extends Controller
 {
-    //Lister les feuilles de routes du convoyeur connecter
-    public function index(){
-        //Recuperation de l'utilisateur actuel
+    /**
+     * Lister les feuilles de routes du convoyeur connecté
+     */
+    public function index()
+    {
+        // Récupération de l'utilisateur actuel
         $user = Auth::user();
-        //acceder aux relation Eloquent
+
+        // Accéder aux relations Eloquent
         $convoyeur = $user->convoyeur;
 
-        //Tester si l'utilisateur connecter n'as de profil convoyeur
-        if(!$convoyeur){
-           abort(403,"Aucun profil convoyeur associe a ce compte.");
-         }
+        // Tester si l'utilisateur connecté n'a pas de profil convoyeur
+        if (!$convoyeur) {
+            abort(403, "Aucun profil convoyeur associé à ce compte.");
+        }
 
-         $feuilles = feuilleRoute::with(['bureauDepart','bureauArrivee'])
-         ->where('convoyeur_id',$convoyeur->id)
-         ->orderByDesc('date')
-         ->orderByDesc('id')
-         ->get();
+        // ✅ Utiliser paginate() au lieu de get() pour avoir la pagination
+        $feuilles = feuilleRoute::with(['bureauDepart', 'bureauArrivee', 'colis'])
+            ->where('convoyeur_id', $convoyeur->id)
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->paginate(15); // ← paginate() au lieu de get()
 
-         // Récupérer les incidents du convoyeur connecté
-         $incidents = Incident::where('convoyeur_id', $convoyeur->id)
-             ->orderByDesc('created_at')
-             ->get();
+        // Récupérer les incidents du convoyeur connecté
+        $incidents = Incident::where('convoyeur_id', $convoyeur->id)
+            ->orderByDesc('created_at')
+            ->get();
 
-         // Compter les incidents par statut
-         $incidentsEnAttente = $incidents->where('statut', 'EN_ATTENTE')->count();
-         $incidentsTraites = $incidents->where('statut', 'TRAITE')->count();
-         $incidentsResolus = $incidents->where('statut', 'RESOLU')->count();
-         $totalIncidents = $incidents->count();
+        // Compter les incidents par statut
+        $incidentsEnAttente = $incidents->where('statut', 'EN_ATTENTE')->count();
+        $incidentsTraites = $incidents->where('statut', 'TRAITE')->count();
+        $incidentsResolus = $incidents->where('statut', 'RESOLU')->count();
+        $totalIncidents = $incidents->count();
 
-         return view('convoyeur.feuilles.index',[
+        // Statistiques des sacs
+        $sacsPlanifies = feuilleRoute::where('convoyeur_id', $convoyeur->id)
+            ->where('etat', 'PANIFIER')
+            ->count();
+
+        $sacsEnCours = feuilleRoute::where('convoyeur_id', $convoyeur->id)
+            ->where('etat', 'EN_COURS')
+            ->count();
+
+        $sacsTermines = feuilleRoute::where('convoyeur_id', $convoyeur->id)
+            ->where('etat', 'TERMINER')
+            ->count();
+
+        return view('convoyeur.feuilles.index', [
             'convoyeur' => $convoyeur,
             'feuilles' => $feuilles,
             'incidents' => $incidents,
@@ -51,16 +72,21 @@ class ConvoyeurFeuilleController extends Controller
             'incidentsTraites' => $incidentsTraites,
             'incidentsResolus' => $incidentsResolus,
             'totalIncidents' => $totalIncidents,
-         ]);
+            'sacsPlanifies' => $sacsPlanifies,
+            'sacsEnCours' => $sacsEnCours,
+            'sacsTermines' => $sacsTermines,
+        ]);
     }
 
-    //Detail d'une feuille de route
+    /**
+     * Détail d'une feuille de route
+     */
     public function show(feuilleRoute $feuille)
     {
         $user = Auth::user();
         $convoyeur = $user->convoyeur;
 
-        if (! $convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
+        if (!$convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
             abort(403, "Cette feuille de route ne vous appartient pas.");
         }
 
@@ -73,13 +99,15 @@ class ConvoyeurFeuilleController extends Controller
         ]);
     }
 
-    //Commencer une tournee
+    /**
+     * Commencer une tournée
+     */
     public function demarrer(feuilleRoute $feuille)
     {
         $user = Auth::user();
         $convoyeur = $user->convoyeur;
 
-        if (! $convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
+        if (!$convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
             abort(403);
         }
 
@@ -90,42 +118,99 @@ class ConvoyeurFeuilleController extends Controller
             ->with('success', 'Tournée démarrée.');
     }
 
-    //Terminer une tournee
+    /**
+     * Terminer une tournée - AVEC HISTORIQUE
+     */
     public function terminer(feuilleRoute $feuille)
     {
         $user = Auth::user();
         $convoyeur = $user->convoyeur;
 
-        // Sécurité : le convoyeur doit être connecté
-        // et la feuille doit lui appartenir
-        if (! $convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
+        if (!$convoyeur || $feuille->convoyeur_id !== $convoyeur->id) {
             abort(403, "Cette feuille de route ne vous appartient pas.");
         }
 
-        // Mettre à jour l'état
-        $feuille->etat = 'TERMINER';
-        $feuille->save();
+        DB::beginTransaction();
 
-        //Recuperer les Ids des colis liees via la table pivot
-        $colisIds = $feuille->colis()->pluck('colis.id');
+        try {
+            // Mettre à jour l'état de la feuille
+            $feuille->etat = 'TERMINER';
+            $feuille->save();
 
-        //Si aucun colis, on ne fait rien de plus
-        if($colisIds->isEmpty()){
+            // Récupérer les colis liés via la table pivot
+            $colis = $feuille->colis;
+
+            if ($colis->isEmpty()) {
+                DB::commit();
+                return redirect()
+                    ->route('convoyeur.feuilles.index')
+                    ->with('success', 'Tournée terminée avec succès. Aucun colis associé.');
+            }
+
+            // Mettre à jour chaque colis avec historique
+            foreach ($colis as $colisItem) {
+                $ancienStatut = $colisItem->statuCourant;
+
+                $colisItem->statuCourant = 'ARRIVE_AU_BUREAU_DEST';
+                $colisItem->dateArriveDest = now()->toDateString();
+                $colisItem->save();
+
+                // ✅ Ajouter l'historique
+                $this->ajouterHistorique(
+                    $colisItem->id,
+                    $ancienStatut,
+                    'ARRIVE_AU_BUREAU_DEST',
+                    'Colis arrivé au bureau destinataire suite à la tournée ' . $feuille->reference
+                );
+            }
+
+            DB::commit();
+
+            Log::info('Tournée terminée', [
+                'feuille_id' => $feuille->id,
+                'feuille_reference' => $feuille->reference,
+                'convoyeur_id' => $convoyeur->id,
+                'nombre_colis' => $colis->count()
+            ]);
+
             return redirect()
-            ->route('convoyeur.feuilles.index')
-            ->with('success', 'Tournée terminée avec succès. Aucun colis associé à cette feuille de route.');
+                ->route('convoyeur.feuilles.index')
+                ->with('success', 'Tournée terminée avec succès, ' . $colis->count() . ' colis arrivés au bureau destinataire.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            Log::error('Erreur lors de la terminaison de la tournée', [
+                'message' => $e->getMessage(),
+                'feuille_id' => $feuille->id
+            ]);
+
+            return redirect()
+                ->route('convoyeur.feuilles.index')
+                ->with('error', 'Erreur lors de la terminaison de la tournée: ' . $e->getMessage());
         }
+    }
 
-        //Mettre à jour les colis associés à la feuille de route
-        coli::whereIn('id',$colisIds)->update([
-            'statuCourant' => 'ARRIVE_AU_BUREAU_DEST',
-            'dateArriveDest'=>now()->toDateString(),
-        ]);//Mise a jour en masse des colis liees
-
-        // Redirection + message
-        return redirect()
-            ->route('convoyeur.feuilles.index')
-            ->with('success', 'Tournée terminée avec succès,colis marqués comme arrivés au bureau de destinataire.');
+    /**
+     * Ajouter un historique de statut
+     */
+    private function ajouterHistorique($coliId, $ancienStatut, $nouveauStatut, $commentaire = null)
+    {
+        try {
+            historiqueStatu::create([
+                'coli_id' => $coliId,
+                'user_id' => Auth::id(),
+                'statut' => $nouveauStatut,
+                'commentaire' => $commentaire,
+                'date' => now()->toDateString(),
+                'heure' => now()->format('H:i:s'),
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Erreur ajout historique', [
+                'message' => $e->getMessage(),
+                'coli_id' => $coliId
+            ]);
+        }
     }
 
     /**

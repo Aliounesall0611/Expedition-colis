@@ -25,6 +25,6 @@ class historiqueStatu extends Model
         return $this->belongsTo(coli::class, 'coli_id');
     }
     public function user(){
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class,'user_id');
     }
 }

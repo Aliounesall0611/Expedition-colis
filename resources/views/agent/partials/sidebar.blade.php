@@ -1,3 +1,18 @@
+@php
+    use Illuminate\Support\Str;
+    use App\Models\coli;
+    use App\Models\Notification;
+
+    // ✅ Récupérer les notifications pour le badge
+    $agentPost = auth()->user()->agentPost;
+    $notificationsNonLues = 0;
+    if($agentPost) {
+        $notificationsNonLues = Notification::where('agent_post_id', $agentPost->id)
+            ->where('is_read', false)
+            ->count();
+    }
+@endphp
+
 <div id="layoutSidenav_nav">
     <nav class="shadow-lg sb-sidenav accordion sb-sidenav-light" id="sidenavAccordion" style="background: #ffffff; box-shadow: 0 0 30px rgba(255, 208, 120, 0.4), 0 0 60px rgba(255, 208, 120, 0.2), inset 0 -2px 0 rgba(255, 208, 120, 0.1);">
         <div class="sb-sidenav-menu">
@@ -29,6 +44,9 @@
                 <a class="nav-link text-dark" href="{{ route('agent.dashboard') }}" style="transition: all 0.3s ease; position: relative; overflow: hidden;">
                     <div class="sb-nav-link-icon"><i class="fas fa-tachometer-alt" style="color: #ffd078;"></i></div>
                     Tableau de bord
+                    @if($notificationsNonLues > 0)
+                        <span class="badge bg-danger ms-2">{{ $notificationsNonLues }}</span>
+                    @endif
                 </a>
 
                 {{-- section colis --}}
@@ -322,10 +340,11 @@
 <script>
     // Effet typewriter pour le nom de l'agent
     document.addEventListener('DOMContentLoaded', function() {
-        const agentName = "{{ Auth::user()->name ?? 'Agent' }}";
+        // ✅ CORRECTION : Utiliser auth()->user() au lieu de Auth::user()
+        const agentName = "{{ auth()->user()->prenom ?? 'Agent' }} {{ auth()->user()->nom ?? '' }}";
         const typingElement = document.getElementById('agent-typing');
 
-        if (typingElement && agentName && agentName.trim() !== '') {
+        if (typingElement && agentName && agentName.trim() !== '' && agentName.trim() !== 'Agent') {
             let i = 0;
             typingElement.innerHTML = '';
 

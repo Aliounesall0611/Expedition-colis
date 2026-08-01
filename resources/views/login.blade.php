@@ -600,6 +600,15 @@
                             <span class="fas fa-sign-in-alt"></span>
                             <span>Se connecter</span>
                         </button>
+
+                        <div class="register-link">
+    <p>
+        Vous êtes un commerçant ?
+        <a href="{{ route('commercant.register') }}" style="color: #b8860b; font-weight: 600;">
+            Créer un compte commerçant
+        </a>
+    </p>
+</div>
                     </form>
 
                     <a href="{{ route('password.request') }}" class="bottom-text-w3ls">

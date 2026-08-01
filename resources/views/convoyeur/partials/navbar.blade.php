@@ -1,3 +1,7 @@
+@php
+    use Illuminate\Support\Facades\Auth;
+@endphp
+
 <nav class="shadow-lg sb-topnav navbar navbar-expand navbar-dark" style="background: linear-gradient(90deg, #2c1a0a 0%, #4a2c14 50%, #ffd078 100%);">
     <!-- Navbar Brand-->
     <a class="navbar-brand ps-3" href="{{ route('convoyeur.dashboard') }}" style="transition: all 0.3s ease;">

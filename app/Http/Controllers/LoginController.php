@@ -18,17 +18,22 @@ class LoginController extends Controller
             'password'=>['required','string'],
         ]);
 
-        if(! Auth::attempt([
-            'email'=>$credentials['email'],
-            'password'=>$credentials['password'],
-        ],
-        $request->boolean('remember'))){
-            return back()->withErrors(['email'=>'*Identifiants incorrects.'])->onlyInput('email');
+        if (!Auth::attempt([
+            'email' => $credentials['email'],
+            'password' => $credentials['password'],
+        ], $request->boolean('remember'))) {
+            return back()->withErrors(['email' => '*Identifiants incorrects.'])->onlyInput('email');
         }
+
         $request->session()->regenerate();
         $user = Auth::user();
 
-        //Redirection selon le role de l'utlisateur qui est connecter
+        // Vérifier si l'utilisateur est un commerçant
+        if ($user->isCommercant()) {
+            return redirect()->route('commercant.dashboard');
+        }
+
+        // Redirection selon le rôle de l'utilisateur
         switch ($user->role) {
             case User::ROLE_DIRECTEUR:
                 return redirect()->route('directeur.dashboard');
@@ -48,7 +53,6 @@ class LoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        // Rediriger vers l'accueil et ajouter un header pour effacer le cache du navigateur
         $response = redirect()->route('login');
         $response->header('Clear-Site-Data', '"cache", "cookies", "storage"');
         return $response;

@@ -33,8 +33,17 @@ use App\Http\Controllers\Directeur\IncidentController;
 use App\Http\Controllers\PublicTarifController;
 use App\Http\Controllers\PublicTrackingController;
 use App\Http\Controllers\Directeur\HistoriqueStatutController;
+use App\Http\Controllers\Directeur\GestionCommercantController;
+use App\Http\Controllers\Directeur\GestionAbonnementController;
+use App\Http\Controllers\Directeur\GestionSacsController;
+use App\Http\Controllers\Directeur\GestionTransactionController;
+use App\Http\Middleware\VerifyCsrfToken;
 
-//test de mot de passe oublier
+/*
+|--------------------------------------------------------------------------
+| TEST ROUTES
+|--------------------------------------------------------------------------
+*/
 Route::get('/test-mail', function () {
     try {
         \Illuminate\Support\Facades\Mail::raw('Test de mon email avec driver LOG', function ($message) {
@@ -49,26 +58,17 @@ Route::get('/test-mail', function () {
 
 /*
 |--------------------------------------------------------------------------
-| Routes publiques
+| ROUTES PUBLIQUES
 |--------------------------------------------------------------------------
 */
-//Accueil
 Route::get('/', [PublicTrackingController::class, 'searchForm'])->name('home');
-//login
-Route::get('/login',[LoginController::class,'showloginForm'])->name('login');
-Route::post('/login',[LoginController::class,'login'])->name('login.post');
-Route::get('/logout',[LoginController::class,'logout'])->name('logout');
 
-// Routes publiques pour le tracking
-Route::get('/suivi', [PublicTrackingController::class, 'searchForm'])->name('public.tracking.search');
-Route::post('/suivi', [PublicTrackingController::class, 'search'])->name('public.tracking.search.post');
-Route::get('/suivi/rechercher', [PublicTrackingController::class, 'rechercherAjax'])->name('public.tracking.rechercher'); // plus spécifique d'abord
-//Route::get('/suivi/{reference}', [PublicTrackingController::class, 'show'])->name('public.tracking.show');
-// Route publique pour le calcul de tarif
-Route::post('/tarif/calculer', [PublicTarifController::class, 'calculer'])->name('public.tarif.calculer');
-Route::get('/tarif', [PublicTarifController::class, 'index'])->name('public.tarif.index');
+// Authentification
+Route::get('/login', [LoginController::class, 'showloginForm'])->name('login');
+Route::post('/login', [LoginController::class, 'login'])->name('login.post');
+Route::get('/logout', [LoginController::class, 'logout'])->name('logout');
 
-// Routes pour le mot de passe oublié (publiques)
+// Mot de passe oublié
 Route::get('/mot-de-passe-oublie', [App\Http\Controllers\Auth\ForgotPasswordController::class, 'showLinkRequestForm'])
     ->name('password.request');
 Route::post('/mot-de-passe-oublie', [App\Http\Controllers\Auth\ForgotPasswordController::class, 'sendResetLinkEmail'])
@@ -78,360 +78,423 @@ Route::get('/reinitialiser-mot-de-passe/{token}', [App\Http\Controllers\Auth\Res
 Route::post('/reinitialiser-mot-de-passe', [App\Http\Controllers\Auth\ResetPasswordController::class, 'reset'])
     ->name('password.update');
 
+// Tracking public
+Route::get('/suivi', [PublicTrackingController::class, 'searchForm'])->name('public.tracking.search');
+Route::post('/suivi', [PublicTrackingController::class, 'search'])->name('public.tracking.search.post');
+Route::get('/suivi/rechercher', [PublicTrackingController::class, 'rechercherAjax'])->name('public.tracking.rechercher');
+
+// Tarif public
+Route::post('/tarif/calculer', [PublicTarifController::class, 'calculer'])->name('public.tarif.calculer');
+Route::get('/tarif', [PublicTarifController::class, 'index'])->name('public.tarif.index');
 
 /*
-    Les routes reserves au DIRECTEUR
-    ->Connecter en tant que auth
-    ->Avoir un role de DIRECTEUR
-    ->Avoir une URL qui commence par /directeur/..
-    ->Avoir un nom qui commence par directeur.
+|--------------------------------------------------------------------------
+| Webhooks pour les paiements (SANS CSRF)
+|--------------------------------------------------------------------------
 */
+Route::withoutMiddleware([VerifyCsrfToken::class])
+    ->prefix('webhook')
+    ->name('webhook.')
+   //  ->middleware('api') // ← Utiliser le middleware API
+    ->group(function () {
+        Route::post('/orange-money', [App\Http\Controllers\WebhookController::class, 'orangeMoney'])
+            ->name('orange-money');
+
+        Route::post('/wave', [App\Http\Controllers\WebhookController::class, 'wave'])
+            ->name('wave');
+    });
+
 /*
-    Les routes réservées au DIRECTEUR
+|--------------------------------------------------------------------------
+| ROUTES DE TEST (SANS CSRF) - UNIQUEMENT EN DEVELOPPEMENT
+|--------------------------------------------------------------------------
 */
-Route::middleware(['auth-home','role:DIRECTEUR','no-cache'])
+Route::withoutMiddleware([VerifyCsrfToken::class])
+    ->prefix('test')
+    ->name('test.')
+   // ->middleware('api')
+    ->group(function () {
+        Route::get('/orange-money', [App\Http\Controllers\TestPaymentController::class, 'testOrangeMoney'])
+            ->name('orange-money');
+
+        Route::get('/wave', [App\Http\Controllers\TestPaymentController::class, 'testWave'])
+            ->name('wave');
+
+        Route::post('/simulate/orange', [App\Http\Controllers\TestPaymentController::class, 'simulateOrangeWebhook'])
+            ->name('simulate.orange');
+
+        Route::post('/simulate/wave', [App\Http\Controllers\TestPaymentController::class, 'simulateWaveWebhook'])
+            ->name('simulate.wave');
+
+        Route::get('/transaction/{reference}', [App\Http\Controllers\TestPaymentController::class, 'verifierTransaction'])
+            ->name('transaction');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| ROUTES DU DIRECTEUR
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth-home', 'role:DIRECTEUR', 'no-cache'])
     ->prefix('directeur')
     ->name('directeur.')
     ->group(function () {
 
-        // Tableau de bord du directeur
-        Route::get('/', [StatistiqueController::class,'index'])
-            ->name('dashboard');
-        Route::get('/statistiques', [StatistiqueController::class,'index'])
-            ->name('statistiques.index');
+        // Tableau de bord
+        Route::get('/', [StatistiqueController::class, 'index'])->name('dashboard');
+        Route::get('/statistiques', [StatistiqueController::class, 'index'])->name('statistiques.index');
 
-
-        /*
-         * Gestion des Bureaux
-         */
+        // Gestion des Bureaux
         Route::resource('bureaux', DirecteurBureauController::class)
             ->parameters(['bureaux' => 'bureau'])
             ->except(['show']);
-        /* Route show ajoutée à la main */
-        Route::get('bureaux/{bureau}', [DirecteurBureauController::class, 'show'])
-             ->name('bureaux.show');
+        Route::get('bureaux/{bureau}', [DirecteurBureauController::class, 'show'])->name('bureaux.show');
 
-        /*
-         * Gestion des Agents
-         */
+        // Gestion des Agents
         Route::resource('agents', AgentController::class);
+        Route::get('agents/affectation', [AgentController::class, 'affectation'])->name('agents.affectation');
 
-        // Affecter un agent
-        Route::get('agents/affectation', [AgentController::class, 'affectation'])
-            ->name('agents.affectation');
-
-        /*
-         * Gestion des Convoyeurs
-         */
+        // Gestion des Convoyeurs
         Route::resource('convoyeurs', ConvoyeurController::class);
+        Route::get('feuilles-route/create', [ConvoyeurController::class, 'createFeuilleRoute'])->name('feuilles-route.create');
+        Route::get('/feuilles/a-affecter', [ConvoyeurFeuilleRouteController::class, 'index'])->name('feuilles.affectation.index');
+        Route::get('/feuilles/{feuille}/affecter', [ConvoyeurFeuilleRouteController::class, 'edit'])->name('feuilles.affectation.edit');
+        Route::put('/feuilles/{feuille}/affecter', [ConvoyeurFeuilleRouteController::class, 'update'])->name('feuilles.affectation.update');
 
-        // Création feuille de route
-        Route::get('feuilles-route/create', [ConvoyeurController::class, 'createFeuilleRoute'])
-            ->name('feuilles-route.create');
-
-        // Feuilles de route à affecter à un convoyeur
-        Route::get('/feuilles/a-affecter', [ConvoyeurFeuilleRouteController::class, 'index'])
-            ->name('feuilles.affectation.index');
-
-        Route::get('/feuilles/{feuille}/affecter', [ConvoyeurFeuilleRouteController::class, 'edit'])
-            ->name('feuilles.affectation.edit');
-
-        Route::put('/feuilles/{feuille}/affecter', [ConvoyeurFeuilleRouteController::class, 'update'])
-            ->name('feuilles.affectation.update');
-
-        /*
-         * Gestion des Livreurs
-         */
+        // Gestion des Livreurs
         Route::resource('livreur', LivreurController::class);
 
-        /*
-         * Gestion des tarifs (ZONES)
-         * -> noms : directeur.tarifs.index, directeur.tarifs.create, etc.
-         */
+        // Gestion des tarifs
         Route::resource('tarifs', TarifController::class)
             ->names('tarifs')
             ->parameters(['tarifs' => 'tarif_zone']);
 
-        /*
-         * Gestion des règles de tarifs
-         * -> noms : directeur.regles.index, directeur.regles.edit, etc.
-         */
+        // Gestion des règles de tarifs
+        Route::get('regles', [RegleTarifController::class, 'index'])->name('regles.index');
+        Route::prefix('tarifs')->name('tarifs.')->group(function () {
+            Route::get('{tarif_zone}/regles/create', [RegleTarifController::class, 'create'])->name('regles.create');
+            Route::post('{tarif_zone}/regles', [RegleTarifController::class, 'store'])->name('regles.store');
+        });
+        Route::get('regles/{regle_tarif}/edit', [RegleTarifController::class, 'edit'])->name('regles.edit');
+        Route::put('regles/{regle_tarif}', [RegleTarifController::class, 'update'])->name('regles.update');
+        Route::delete('regles/{regle_tarif}', [RegleTarifController::class, 'destroy'])->name('regles.destroy');
 
-        // liste globale des règles
-        Route::get('regles', [RegleTarifController::class, 'index'])
-            ->name('regles.index');
+        // Incidents
+        Route::get('/incidents', [IncidentController::class, 'index'])->name('incidents.index');
+        Route::get('/incidents/{incident}', [IncidentController::class, 'show'])->name('incidents.show');
+        Route::put('/incidents/{incident}/traiter', [IncidentController::class, 'traiter'])->name('incidents.traiter');
+        Route::put('/incidents/{incident}/resoudre', [IncidentController::class, 'resoudre'])->name('incidents.resoudre');
+        Route::get('/incidents/export', [IncidentController::class, 'export'])->name('incidents.export');
+        Route::get('/incidents/statistiques', [IncidentController::class, 'statistiques'])->name('incidents.statistiques');
 
-        // création + enregistrement d'une règle pour une zone donnée
-        Route::prefix('tarifs')
-            ->name('tarifs.')
-            ->group(function () {
-                Route::get('{tarif_zone}/regles/create', [RegleTarifController::class, 'create'])
-                    ->name('regles.create');
-                Route::post('{tarif_zone}/regles', [RegleTarifController::class, 'store'])
-                    ->name('regles.store');
-            });
+        // Historique des statuts
+        Route::get('/historique-statuts', [HistoriqueStatutController::class, 'index'])->name('historique-statuts.index');
+        Route::get('/historique-statuts/{id}', [HistoriqueStatutController::class, 'show'])->name('historique-statuts.show');
 
-        // édition / mise à jour / suppression d'une règle (par id)
-        Route::get('regles/{regle_tarif}/edit', [RegleTarifController::class, 'edit'])
-            ->name('regles.edit');
-        Route::put('regles/{regle_tarif}', [RegleTarifController::class, 'update'])
-            ->name('regles.update');
-        Route::delete('regles/{regle_tarif}', [RegleTarifController::class, 'destroy'])
-            ->name('regles.destroy');
+        // Profil du directeur
+        Route::get('/profil', [ProfilController::class, 'edit'])->name('profil.edit');
+        Route::put('/profil', [ProfilController::class, 'update'])->name('profil.update');
 
-            Route::get('/incidents', [IncidentController::class, 'index'])->name('incidents.index');
-    Route::get('/incidents/{incident}', [IncidentController::class, 'show'])->name('incidents.show');
-    Route::put('/incidents/{incident}/traiter', [IncidentController::class, 'traiter'])->name('incidents.traiter');
-    Route::put('/incidents/{incident}/resoudre', [IncidentController::class, 'resoudre'])->name('incidents.resoudre');
-    Route::get('/incidents/export', [IncidentController::class, 'export'])->name('incidents.export');
-    Route::get('/incidents/statistiques', [IncidentController::class, 'statistiques'])->name('incidents.statistiques');
+        // Gestion des commerçants
+        Route::prefix('commercants')->name('commercants.')->group(function () {
+            Route::get('/', [GestionCommercantController::class, 'dashboard'])->name('dashboard');
+            Route::get('/liste', [GestionCommercantController::class, 'index'])->name('index');
+            Route::get('/{id}', [GestionCommercantController::class, 'show'])->name('show');
+            Route::post('/{id}/toggle-status', [GestionCommercantController::class, 'toggleStatus'])->name('toggle-status');
+            Route::get('/export', [GestionCommercantController::class, 'export'])->name('export');
+        });
 
-    // route pour l'historique des statuts
-    Route::get('/historique-statuts', [HistoriqueStatutController::class, 'index'])
-    ->name('historique-statuts.index');
-    Route::get('/historique-statuts/{id}', [HistoriqueStatutController::class, 'show'])
-    ->name('historique-statuts.show');
+        // Gestion des abonnements
+        Route::prefix('abonnements')->name('abonnements.')->group(function () {
+            Route::get('/', [GestionAbonnementController::class, 'index'])->name('index');
+            Route::get('/create', [GestionAbonnementController::class, 'create'])->name('create');
+            Route::post('/', [GestionAbonnementController::class, 'store'])->name('store');
+            Route::get('/{id}', [GestionAbonnementController::class, 'show'])->name('show');
+            Route::get('/{id}/edit', [GestionAbonnementController::class, 'edit'])->name('edit');
+            Route::put('/{id}', [GestionAbonnementController::class, 'update'])->name('update');
+            Route::delete('/{id}', [GestionAbonnementController::class, 'destroy'])->name('destroy');
+        });
 
-        /*
-         * Profil du directeur
-         */
-        Route::get('/profil', [ProfilController::class,'edit'])
-            ->name('profil.edit');
-        Route::put('/profil', [ProfilController::class,'update'])
-            ->name('profil.update');
+        // Gestion des transactions
+        Route::prefix('transactions')->name('transactions.')->group(function () {
+            Route::get('/', [GestionTransactionController::class, 'index'])->name('index');
+            Route::get('/statistiques', [GestionTransactionController::class, 'statistiques'])->name('statistiques');
+            Route::get('/{id}', [GestionTransactionController::class, 'show'])->name('show');
+            Route::put('/{id}/status', [GestionTransactionController::class, 'updateStatus'])->name('update-status');
+            Route::delete('/{id}', [GestionTransactionController::class, 'destroy'])->name('destroy');
+            Route::get('/export', [GestionTransactionController::class, 'export'])->name('export');
+        });
+
+        //Gestion des sacs de colis pour un commercant
+        Route::prefix('sacs')->name('sacs.')->group(function () {
+    Route::get('/', [GestionSacsController::class, 'index'])->name('index');
+    Route::get('/create', [GestionSacsController::class, 'create'])->name('create');
+    Route::post('/', [GestionSacsController::class, 'store'])->name('store');
+    Route::get('/{sac}', [GestionSacsController::class, 'show'])->name('show');
+    Route::post('/{sac}/affecter-convoyeur', [GestionSacsController::class, 'affecterConvoyeur'])->name('affecter-convoyeur');
+    Route::get('/colis-disponibles', [GestionSacsController::class, 'getColisDisponibles'])->name('colis-disponibles');
+});
     });
 
-
-
-/**
- * L'ensemble des routes que l'agent aura
- * On assure bien que la personne qui se connecte a bien le role de agent
- */
+/*
+|--------------------------------------------------------------------------
+| ROUTES DE L'AGENT
+|--------------------------------------------------------------------------
+*/
 Route::middleware(['auth-home', 'role:AGENT_POSTE', 'no-cache'])
     ->prefix('agent')
     ->name('agent.')
     ->group(function () {
 
-        // ==================== TABLEAU DE BORD & PROFIL ====================
-
-        // Tableau de bord
+        // Tableau de bord & Profil
         Route::get('/dashboard', [AgentDashboardController::class, 'index'])->name('dashboard');
-
-        // Profil agent
         Route::get('/profil', [AgentProfilController::class, 'edit'])->name('profil.edit');
         Route::put('/profil', [AgentProfilController::class, 'update'])->name('profil.update');
-        Route::put('/profil/password', [AgentProfilController::class, 'updatePassword'])
-            ->name('profil.password.update');
+        Route::put('/profil/password', [AgentProfilController::class, 'updatePassword'])->name('profil.password.update');
 
-
-        // ==================== GESTION DES FEUILLES DE ROUTE / SACS ====================
-
-        // Réception d'une feuille de route / sac de colis
+        // Gestion des feuilles de route
         Route::get('/feuilles/reception', [ReceptionFeuilleRouteController::class, 'create'])->name('feuilles.reception.form');
         Route::post('/feuilles/reception', [ReceptionFeuilleRouteController::class, 'store'])->name('feuilles.reception.store');
-
-        // Préparation d'une feuille de route / sac à l'envoi
         Route::get('/feuilles/create', [AgentFeuilleRouteController::class, 'create'])->name('feuilles.create');
         Route::post('/feuilles', [AgentFeuilleRouteController::class, 'store'])->name('feuilles.store');
         Route::get('/feuilles/mes-sacs', [AgentFeuilleRouteController::class, 'index'])->name('feuilles.index');
 
-
-        // ==================== GESTION DES TARIFS ====================
-
-        // Calcul de tarif
+        // Gestion des tarifs
         Route::get('/tarif/calcul', [ColisController::class, 'formCalculTarif'])->name('tarif.calcul.form');
         Route::post('/tarif/calcul', [ColisController::class, 'calculTarifSimple'])->name('tarif.calcul');
-
-        // AJAX pour calculer le montant
         Route::post('/colis/calcule-montant', [ColisController::class, 'calculerMontantAjax'])->name('colis.calcule-montant');
 
-
-        // ==================== TRACKING ====================
-
-        // Tracking colis
+        // Tracking
         Route::get('/tracking', [ColisController::class, 'formTracking'])->name('tracking.form');
         Route::post('/tracking/rechercher', [ColisController::class, 'trackingRechercher'])->name('tracking.rechercher');
-
-
-        // ==================== GESTION DES COLIS (RETRAIT, QR CODE, ETC.) ====================
 
         // Retrait au guichet
         Route::get('/colis/retrait', [ColisController::class, 'formRechercheRetrait'])->name('colis.retrait.form');
         Route::post('/colis/retrait/rechercher', [ColisController::class, 'rechercherPourRetrait'])->name('colis.retrait.rechercher');
         Route::post('/colis/{colis}/retirer', [ColisController::class, 'retirer'])->name('colis.retirer');
 
-        // QR Code
+        // QR Code & Labels
         Route::get('/colis/{coli}/download-qrcode', [ColisController::class, 'downloadQrCode'])->name('colis.download-qrcode');
         Route::get('/colis/{coli}/print-label', [ColisController::class, 'printLabel'])->name('colis.print-label');
 
-
-        // ==================== GESTION DES LIVRAISONS À DOMICILE ====================
-
-        // Liste des livraisons à domicile
+        // Livraisons à domicile
         Route::get('/colis/livraison', [ColisController::class, 'listeLivraisonsDomicile'])->name('colis.livraison.index');
-
-        // Préparer une livraison
         Route::get('/colis/{colis}/livraison/create', [ColisController::class, 'formPreparationLivraison'])->name('colis.livraison.create');
         Route::post('/colis/{colis}/livraison', [ColisController::class, 'storePreparationLivraison'])->name('colis.livraison.store');
-
-        // Affectation des livraisons aux livreurs
         Route::get('/livraisons/a-affecter', [LivraisonAffectationController::class, 'index'])->name('livraisons.a_affecter');
         Route::post('/livraisons/{livraison}/affecter', [LivraisonAffectationController::class, 'affecter'])->name('livraisons.affecter');
 
-
-        // ==================== GESTION DES ÉCHECS DE LIVRAISON ====================
-
-        // Liste des colis en échec de livraison domicile
+        // Échecs de livraison
         Route::get('/colis/echecs-domicile', [ColisEchecController::class, 'index'])->name('colis.echecs_domicile');
-
-        // Actions sur les échecs
         Route::post('/colis/{colis}/pret-retrait', [ColisEchecController::class, 'marquerPretRetrait'])->name('colis.marquer_pret_retrait');
         Route::post('/colis/{colis}/retour-origine', [ColisEchecController::class, 'marquerRetourOrigine'])->name('colis.marquer_retour_origine');
         Route::post('/colis/{colis}/reprogrammer-livraison', [ColisEchecController::class, 'reprogrammerLivraisonDomicile'])->name('colis.reprogrammer_livraison');
-
-        // Télécharger le reçu PDF
         Route::get('/colis/{coli}/download-recu', [ColisController::class, 'downloadRecu'])->name('colis.download-recu');
 
-
-        // ==================== GESTION DES RETOURS DE COLIS ====================
-
-        // Liste des retours
+        // Retours de colis
         Route::get('/retours', [ColisEchecController::class, 'listeRetours'])->name('retours.liste');
-
-        // Retours reçus au bureau d'origine
         Route::get('/retours/recus', [ColisEchecController::class, 'retoursRecus'])->name('retours.recus');
-
-        // Initier un retour
         Route::get('/colis/{colis}/initier-retour', [ColisEchecController::class, 'formInitierRetour'])->name('retours.initier.form');
         Route::post('/colis/{colis}/initier-retour', [ColisEchecController::class, 'initierRetour'])->name('retours.initier');
-
-        // Marquer un retour comme réceptionné (bureau d'origine)
         Route::post('/colis/{colis}/retourne-origine', [ColisEchecController::class, 'marquerRetourneOrigine'])->name('retours.retourne');
+        Route::post('/colis/{colis}/confirmer-reception-retour', [ReceptionFeuilleRouteController::class, 'confirmerReceptionRetour'])->name('colis.confirmer-reception-retour');
+        Route::post('/colis/mettre-pret-retrait-masse', [ColisController::class, 'mettrePretRetraitMasse'])->name('colis.mettre-pret-retrait-masse');
 
-        // Route pour initier le retour d'un colis
-       Route::get('/colis/{colis}/initier-retour', [ColisEchecController::class, 'formInitierRetour'])->name('retours.initier.form');
-       Route::post('/colis/{colis}/initier-retour', [ColisEchecController::class, 'initierRetour'])->name('retours.initier');
+        // Notifications de l'agent
+        Route::prefix('notifications')->name('notifications.')->group(function () {
+            Route::get('/', [NotificationController::class, 'index'])->name('index');
+            Route::post('/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('mark-all-read');
+            Route::put('/{id}/mark-read', [NotificationController::class, 'markAsRead'])->name('mark-read');
+            Route::get('/count-unread', [NotificationController::class, 'getUnreadCount'])->name('count-unread');
+            Route::get('/latest/{limit?}', [NotificationController::class, 'getLatest'])->name('latest');
+        });
 
-       Route::post('/colis/{colis}/confirmer-reception-retour', [ReceptionFeuilleRouteController::class, 'confirmerReceptionRetour'])
-    ->name('colis.confirmer-reception-retour');
-
-         // Route pour mettre tous les colis en guichet
-        Route::post('/colis/mettre-pret-retrait-masse', [ColisController::class, 'mettrePretRetraitMasse'])
-        ->name('colis.mettre-pret-retrait-masse');
-
-        // Notifications
-    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-read');
-    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
-
-
-        // ==================== RESSOURCE COLIS ====================
-        // (gère index, create, store, show, edit, update, destroy)
+        // Ressource colis
         Route::resource('colis', ColisController::class);
     });
 
-    Route::middleware(['auth-home','role:CONVOYEUR','no-cache'])
+/*
+|--------------------------------------------------------------------------
+| ROUTES DU CONVOYEUR
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth-home', 'role:CONVOYEUR', 'no-cache'])
     ->prefix('convoyeur')
     ->name('convoyeur.')
     ->group(function () {
 
-    // Dashboard du convoyeur (utilise le contrôleur invocable)
-    Route::get('/dashboard', ConvoyeurDashboardController::class)
-        ->name('dashboard');
+        // Dashboard
+        Route::get('/dashboard', ConvoyeurDashboardController::class)->name('dashboard');
 
-    // Mes feuilles de route
-    Route::get('/feuilles',[ConvoyeurFeuilleController::class,'index'])
-        ->name('feuilles.index');
+        // Feuilles de route
+        Route::get('/feuilles', [ConvoyeurFeuilleController::class, 'index'])->name('feuilles.index');
+        Route::get('/feuilles/{feuille}', [ConvoyeurFeuilleController::class, 'show'])->name('feuilles.show');
+        Route::get('/feuilles/{feuille}/download', [ConvoyeurFeuilleController::class, 'download'])->name('feuilles.download');
+        Route::post('/feuilles/{feuille}/demarrer', [ConvoyeurFeuilleController::class, 'demarrer'])->name('feuilles.demarrer');
+        Route::post('/feuilles/{feuille}/terminer', [ConvoyeurFeuilleController::class, 'terminer'])->name('feuilles.terminer');
+        Route::post('/feuilles/{feuille}/signaler-incident', [ConvoyeurFeuilleController::class, 'signalerIncident'])->name('feuilles.signaler-incident');
 
-     //Detail d'une feuille de route
-     Route::get('/feuilles/{feuille}',[ConvoyeurFeuilleController::class,'show'])
-        ->name('feuilles.show');
+        // Incidents
+        Route::get('/incidents', [App\Http\Controllers\Convoyeur\IncidentController::class, 'index'])->name('incidents.index');
+        Route::get('/incidents/{incident}', [App\Http\Controllers\Convoyeur\IncidentController::class, 'show'])->name('incidents.show');
+        Route::get('/feuilles/{feuille}/incidents', [App\Http\Controllers\Convoyeur\IncidentController::class, 'feuilleIncidents'])->name('feuilles.incidents');
 
-    // telecharger une feuille de route
-      Route::get('/feuilles/{feuille}/download', [ConvoyeurFeuilleController::class, 'download'])
-        ->name('feuilles.download');
+        // Profil
+        Route::get('/profil', [ConvoyeurProfilController::class, 'edit'])->name('profil.edit');
+        Route::put('/profil', [ConvoyeurProfilController::class, 'update'])->name('profil.update');
+        Route::put('/profil/password', [ConvoyeurProfilController::class, 'updatePassword'])->name('profil.password.update');
+    });
 
-     //Demarrer / terminer une feuille
-     Route::post('/feuilles/{feuille}/demarrer',[ConvoyeurFeuilleController::class,'demarrer'])
-        ->name('feuilles.demarrer');
-    //Valider
-    Route::post('/feuilles/{feuille}/terminer',[ConvoyeurFeuilleController::class,'terminer'])
-        ->name('feuilles.terminer');
-    //Signaler un incident
-    Route::post('/feuilles/{feuille}/signaler-incident', [ConvoyeurFeuilleController::class, 'signalerIncident'])
-    ->name('feuilles.signaler-incident');
-
-    // ==================== GESTION DES INCIDENTS ====================
-    // Liste des incidents du convoyeur
-    Route::get('/incidents', [App\Http\Controllers\Convoyeur\IncidentController::class, 'index'])
-        ->name('incidents.index');
-
-    // Détail d'un incident
-    Route::get('/incidents/{incident}', [App\Http\Controllers\Convoyeur\IncidentController::class, 'show'])
-        ->name('incidents.show');
-
-    // Voir les incidents d'une feuille spécifique
-    Route::get('/feuilles/{feuille}/incidents', [App\Http\Controllers\Convoyeur\IncidentController::class, 'feuilleIncidents'])
-        ->name('feuilles.incidents');
-
-        /*
-         * Profil du convoyeur
-         */
-        Route::get('/profil', [ConvoyeurProfilController::class,'edit'])
-            ->name('profil.edit');
-        Route::put('/profil', [ConvoyeurProfilController::class,'update'])
-            ->name('profil.update');
-         Route::put('/profil/password', [ConvoyeurProfilController::class, 'updatePassword'])
-        ->name('profil.password.update');
-
-});
-
-Route::middleware(['auth-home','role:LIVREUR','no-cache'])
+/*
+|--------------------------------------------------------------------------
+| ROUTES DU LIVREUR
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth-home', 'role:LIVREUR', 'no-cache'])
     ->prefix('livreur')
     ->name('livreur.')
     ->group(function () {
-        // Tableau de bord - Affiche les statistiques + livraisons du jour
-        Route::get('/dashboard', [LivreurLivraisonController::class, 'dashboard'])
-            ->name('dashboard');
 
-        // Statistiques complètes
-        Route::get('/statistiques', [LivreurLivraisonController::class, 'statistiques'])
-            ->name('statistiques');
+        // Dashboard
+        Route::get('/dashboard', [LivreurLivraisonController::class, 'dashboard'])->name('dashboard');
+        Route::get('/statistiques', [LivreurLivraisonController::class, 'statistiques'])->name('statistiques');
 
-        // Livraisons du jour (liste complète)
-        Route::get('/livraisons/du-jour', [LivreurLivraisonController::class, 'duJour'])
-            ->name('livraisons.du_jour');
-
-        // Livraisons en cours
-        Route::get('/livraisons/en-cours', [LivreurLivraisonController::class, 'enCours'])
-            ->name('livraisons.en_cours');
-
-        // Historique
-        Route::get('/livraisons/historique', [LivreurLivraisonController::class, 'historique'])
-            ->name('livraisons.historique');
+        // Livraisons
+        Route::get('/livraisons/du-jour', [LivreurLivraisonController::class, 'duJour'])->name('livraisons.du_jour');
+        Route::get('/livraisons/en-cours', [LivreurLivraisonController::class, 'enCours'])->name('livraisons.en_cours');
+        Route::get('/livraisons/historique', [LivreurLivraisonController::class, 'historique'])->name('livraisons.historique');
+        Route::get('/livraisons/{livraison}', [LivreurLivraisonController::class, 'show'])->name('livraisons.show');
+        Route::post('/livraisons/{livraison}/livree', [LivreurLivraisonController::class, 'marquerLivree'])->name('livraisons.livree');
+        Route::post('/livraisons/{livraison}/echec', [LivreurLivraisonController::class, 'marquerEchec'])->name('livraisons.echec');
 
         // Recherche de colis
-        Route::get('/colis/recherche', [LivreurLivraisonController::class, 'formRecherche'])
-            ->name('colis.recherche');
-        Route::get('/colis/resultats', [LivreurLivraisonController::class, 'rechercher'])
-            ->name('colis.rechercher');
+        Route::get('/colis/recherche', [LivreurLivraisonController::class, 'formRecherche'])->name('colis.recherche');
+        Route::get('/colis/resultats', [LivreurLivraisonController::class, 'rechercher'])->name('colis.rechercher');
 
-        // Détail d'une livraison
-        Route::get('/livraisons/{livraison}', [LivreurLivraisonController::class, 'show'])
-            ->name('livraisons.show');
+        // Profil
+        Route::get('/profil', [LivreurProfilController::class, 'edit'])->name('profil.edit');
+        Route::put('/profil', [LivreurProfilController::class, 'update'])->name('profil.update');
+        Route::put('/profil/password', [LivreurProfilController::class, 'updatePassword'])->name('profil.password.update');
+    });
 
-        // Marquer livrée
-        Route::post('/livraisons/{livraison}/livree', [LivreurLivraisonController::class, 'marquerLivree'])
-            ->name('livraisons.livree');
+/*
+|--------------------------------------------------------------------------
+| ROUTES DU COMMERCANT
+|--------------------------------------------------------------------------
+*/
 
-        // Marquer échec
-        Route::post('/livraisons/{livraison}/echec', [LivreurLivraisonController::class, 'marquerEchec'])
-            ->name('livraisons.echec');
+// Routes publiques du commerçant (non authentifiées)
+Route::middleware(['guest'])->group(function () {
+    Route::get('/commercant/inscription', [App\Http\Controllers\Commercant\AuthController::class, 'showRegisterForm'])
+        ->name('commercant.register');
+    Route::post('/commercant/inscription', [App\Http\Controllers\Commercant\AuthController::class, 'register'])
+        ->name('commercant.register.post');
+    Route::get('/commercant/connexion', [App\Http\Controllers\Commercant\AuthController::class, 'showLoginForm'])
+        ->name('commercant.login');
+    Route::post('/commercant/connexion', [App\Http\Controllers\Commercant\AuthController::class, 'login'])
+        ->name('commercant.login.post');
+});
 
-        // Profil livreur
-        Route::get('/profil', [LivreurProfilController::class, 'edit'])
+// Routes protégées du commerçant (authentifiées)
+Route::middleware(['auth-home', 'role:COMMERCANT', 'no-cache'])
+    ->prefix('commercant')
+    ->name('commercant.')
+    ->group(function () {
+
+        // Authentification
+        Route::post('/deconnexion', [App\Http\Controllers\Commercant\AuthController::class, 'logout'])
+            ->name('logout');
+
+        // Dashboard
+        Route::get('/dashboard', [App\Http\Controllers\Commercant\DashboardController::class, 'index'])
+            ->name('dashboard');
+
+        // Gestion des colis
+        Route::resource('colis', App\Http\Controllers\Commercant\ColisController::class)
+            ->except(['edit', 'update', 'destroy']);
+        Route::get('/colis/tracking/{reference}', [App\Http\Controllers\Commercant\ColisController::class, 'tracking'])
+            ->name('colis.tracking');
+        Route::get('/colis/diagnostique', [App\Http\Controllers\Commercant\ColisController::class, 'diagnostique'])
+    ->name('colis.diagnostique');
+         Route::delete('/colis/{id}/annuler', [App\Http\Controllers\Commercant\ColisController::class, 'annuler'])
+    ->name('colis.annuler');
+
+Route::get('/colis/reparer', [App\Http\Controllers\Commercant\ColisController::class, 'reparerColis'])
+    ->name('colis.reparer');
+
+    // Gestion des sacs
+Route::prefix('sacs')->name('sacs.')->group(function () {
+    Route::get('/', [App\Http\Controllers\Commercant\SacController::class, 'index'])->name('index');
+    Route::get('/create', [App\Http\Controllers\Commercant\SacController::class, 'create'])->name('create');
+    Route::post('/', [App\Http\Controllers\Commercant\SacController::class, 'store'])->name('store');
+    Route::get('/{sac}', [App\Http\Controllers\Commercant\SacController::class, 'show'])->name('show');
+    Route::get('/colis-disponibles', [App\Http\Controllers\Commercant\SacController::class, 'getColisDisponibles'])->name('colis-disponibles');
+});
+
+        // Wallet
+        Route::get('/wallet', [App\Http\Controllers\Commercant\WalletController::class, 'index'])
+            ->name('wallet.index');
+        Route::get('/wallet/recharger', [App\Http\Controllers\Commercant\WalletController::class, 'showRechargeForm'])
+            ->name('wallet.recharge.form');
+        Route::post('/wallet/recharger', [App\Http\Controllers\Commercant\WalletController::class, 'recharger'])
+            ->name('wallet.recharge');
+        Route::get('/wallet/historique', [App\Http\Controllers\Commercant\WalletController::class, 'historique'])
+            ->name('wallet.historique');
+
+        // Abonnements Premium
+        Route::get('/abonnements/offres', [App\Http\Controllers\Commercant\AbonnementController::class, 'offres'])
+            ->name('abonnement.offres');
+        Route::post('/abonnements/souscrire', [App\Http\Controllers\Commercant\AbonnementController::class, 'souscrire'])
+            ->name('abonnement.souscrire');
+        Route::get('/abonnements/historique', [App\Http\Controllers\Commercant\AbonnementController::class, 'historique'])
+            ->name('abonnement.historique');
+
+        // Profil
+        Route::get('/profil', [App\Http\Controllers\Commercant\ProfilController::class, 'edit'])
             ->name('profil.edit');
-        Route::put('/profil', [LivreurProfilController::class, 'update'])
+        Route::put('/profil', [App\Http\Controllers\Commercant\ProfilController::class, 'update'])
             ->name('profil.update');
-        Route::put('/profil/password', [LivreurProfilController::class, 'updatePassword'])
+        Route::put('/profil/password', [App\Http\Controllers\Commercant\ProfilController::class, 'updatePassword'])
             ->name('profil.password.update');
+        Route::put('/profil/entreprise', [App\Http\Controllers\Commercant\ProfilController::class, 'updateEntreprise'])
+            ->name('profil.entreprise.update');
+
+        // ==============================================
+        // NOTIFICATIONS DU COMMERCANT
+        // ==============================================
+        Route::prefix('notifications')->name('notifications.')->group(function () {
+            Route::get('/', [App\Http\Controllers\Commercant\NotificationController::class, 'index'])
+                ->name('index');
+
+            Route::post('/mark-all-read', [App\Http\Controllers\Commercant\NotificationController::class, 'markAllAsRead'])
+                ->name('mark-all-read');
+
+            Route::put('/{id}/mark-read', [App\Http\Controllers\Commercant\NotificationController::class, 'markAsRead'])
+                ->name('mark-read');
+
+            Route::get('/count-unread', [App\Http\Controllers\Commercant\NotificationController::class, 'getUnreadCount'])
+                ->name('count-unread');
+
+            Route::get('/latest/{limit?}', [App\Http\Controllers\Commercant\NotificationController::class, 'getLatest'])
+                ->name('latest');
+        });
+
+        // ==============================================
+        // EXPORTS (RÉSERVÉ AUX COMPTES PREMIUM)
+        // ==============================================
+        Route::prefix('exports')->name('exports.')->middleware(['premium'])->group(function () {
+            // Export Colis
+            Route::get('/colis/excel', [App\Http\Controllers\Commercant\ExportController::class, 'exportColisExcel'])
+                ->name('colis.excel');
+            Route::get('/colis/csv', [App\Http\Controllers\Commercant\ExportController::class, 'exportColisCsv'])
+                ->name('colis.csv');
+            Route::get('/colis/html', [App\Http\Controllers\Commercant\ExportController::class, 'exportColisHtml'])
+                ->name('colis.html');
+
+            // Export Transactions
+            Route::get('/transactions/excel', [App\Http\Controllers\Commercant\ExportController::class, 'exportTransactionsExcel'])
+                ->name('transactions.excel');
+            Route::get('/transactions/csv', [App\Http\Controllers\Commercant\ExportController::class, 'exportTransactionsCsv'])
+                ->name('transactions.csv');
+        });
     });

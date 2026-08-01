@@ -19,6 +19,29 @@
     <link href="{{ asset('assets/css/theme.css') }}" rel="stylesheet" />
 
     <style>
+
+        /* Animations */
+    @keyframes floatBubble {
+        0%, 100% { transform: translate(0, 0) scale(1); }
+        50% { transform: translate(30px, -30px) scale(1.1); }
+    }
+
+    @keyframes floatIcon {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-15px); }
+    }
+
+    /* Effet de survol sur les boutons */
+    .btn:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 25px rgba(255, 208, 120, 0.4) !important;
+    }
+
+    .btn-outline-light:hover {
+        background: rgba(255, 255, 255, 0.15);
+        border-color: #fff;
+    }
+
         /* ============================================ */
         /* EFFET DE SURVOL STYLÉ POUR LES ONGLETS DU MENU */
         /* ============================================ */
@@ -526,6 +549,7 @@
             </ul>
           </div>
           <a class="order-1 btn btn-primary order-lg-0 ms-lg-3" href="{{ route('login') }}">Connexion</a>
+
         </div>
       </nav>
 
@@ -611,6 +635,106 @@
       </div>
     </div>
   </div>
+</section>
+
+<!-- ============================================ -->
+<!-- ESPACE COMMERCANT - BANNIÈRE PUBLICITAIRE -->
+<!-- ============================================ -->
+<section class="py-5" id="espace-commercant" style="background: linear-gradient(135deg, #2c1a0a 0%, #4a2c14 30%, #ffd078 80%, #ff9f00 100%); position: relative; overflow: hidden;">
+    <!-- Effet de fond animé -->
+    <div style="position: absolute; top: -50%; right: -20%; width: 500px; height: 500px; background: rgba(255, 208, 120, 0.1); border-radius: 50%; animation: floatBubble 8s ease-in-out infinite;"></div>
+    <div style="position: absolute; bottom: -30%; left: -10%; width: 300px; height: 300px; background: rgba(255, 255, 255, 0.05); border-radius: 50%; animation: floatBubble 6s ease-in-out infinite reverse;"></div>
+
+    <div class="container position-relative" style="z-index: 1;">
+        <div class="row align-items-center">
+            <div class="col-lg-7 text-white">
+                <div class="mb-3">
+                    <span class="badge" style="background: rgba(255, 255, 255, 0.2); color: #ffd078; padding: 0.5rem 1rem; font-size: 0.8rem;">
+                        <i class="fas fa-store me-2"></i>NOUVEAU
+                    </span>
+                </div>
+                <h2 class="display-4 fw-bold mb-3 text-white" style="text-shadow: 0 2px 10px #ffd078;">
+                    <i class="fas fa-store me-2" style="color: #ffd078;"></i>
+                    Espace Commerçant
+                </h2>
+                <p class="lead mb-4" style="font-size: 1.2rem; opacity: 0.9;">
+                    Gérez vos expéditions en toute autonomie.
+                    <br class="d-none d-md-block">
+                    Créez, suivez et gérez vos colis depuis votre espace dédié.
+                </p>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="rounded-circle p-2 me-2" style="background: rgba(255, 208, 120, 0.2);">
+                                <i class="fas fa-boxes text-white"></i>
+                            </div>
+                            <span style="color: rgba(255,255,255,0.9);">Gestion simplifiée des colis</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="rounded-circle p-2 me-2" style="background: rgba(255, 208, 120, 0.2);">
+                                <i class="fas fa-wallet text-white"></i>
+                            </div>
+                            <span style="color: rgba(255,255,255,0.9);">Paiement en ligne sécurisé</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="rounded-circle p-2 me-2" style="background: rgba(255, 208, 120, 0.2);">
+                                <i class="fas fa-truck text-white"></i>
+                            </div>
+                            <span style="color: rgba(255,255,255,0.9);">Suivi en temps réel</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            <div class="rounded-circle p-2 me-2" style="background: rgba(255, 208, 120, 0.2);">
+                                <i class="fas fa-chart-line text-white"></i>
+                            </div>
+                            <span style="color: rgba(255,255,255,0.9);">Statistiques et rapports</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="{{ route('commercant.register') }}" class="btn btn-lg" style="background: #ffd078; color: #2c1a0a; padding: 0.75rem 2rem; border-radius: 50px; font-weight: 600; box-shadow: 0 4px 15px rgba(255, 208, 120, 0.3); transition: all 0.3s ease;">
+                        <i class="fas fa-user-plus me-2"></i>Créer un compte commerçant
+                    </a>
+                    <a href="{{ route('login') }}" class="btn btn-lg btn-outline-light" style="border-radius: 50px; padding: 0.75rem 2rem; font-weight: 600;">
+                        <i class="fas fa-sign-in-alt me-2"></i>Se connecter
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-5 text-center d-none d-lg-block">
+                <div style="position: relative;">
+                    <div class="rounded-circle" style="width: 300px; height: 300px; background: rgba(255, 208, 120, 0.15); margin: 0 auto; display: flex; align-items: center; justify-content: center; border: 3px solid rgba(255, 208, 120, 0.2);">
+                        <div style="text-align: center;">
+                            <i class="fas fa-store fa-5x" style="color: #ffd078;"></i>
+                            <div class="mt-3">
+                                <span class="badge" style="background: #ffd078; color: #2c1a0a; font-size: 0.9rem; padding: 0.5rem 1.5rem;">
+                                    <i class="fas fa-crown me-1"></i> Premium
+                                </span>
+                            </div>
+                            <div class="mt-2">
+                                <span style="color: rgba(255,255,255,0.7); font-size: 0.9rem;">+ de 500 commerçants</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Petites icônes flottantes -->
+                    <div style="position: absolute; top: -20px; right: 20px; animation: floatIcon 3s ease-in-out infinite;">
+                        <div class="rounded-circle p-3" style="background: #ffd078; box-shadow: 0 4px 15px rgba(255, 208, 120, 0.3);">
+                            <i class="fas fa-box-open" style="color: #2c1a0a;"></i>
+                        </div>
+                    </div>
+                    <div style="position: absolute; bottom: 10px; left: -10px; animation: floatIcon 4s ease-in-out infinite reverse;">
+                        <div class="rounded-circle p-3" style="background: #ffd078; box-shadow: 0 4px 15px rgba(255, 208, 120, 0.3);">
+                            <i class="fas fa-truck" style="color: #2c1a0a;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </section>
 
       <!-- Stats section -->

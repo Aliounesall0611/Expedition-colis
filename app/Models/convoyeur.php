@@ -29,7 +29,15 @@ class convoyeur extends Model
     public function vehicule(){
         return $this->belongsTo(vehicule::class);
     }
-    public function feuilleRoute(){
-        return $this->hasMany(feuilleRoute::class);
+    public function feuilleRoutes(){
+        return $this->hasMany(feuilleRoute::class,'convoyeur_id');
+    }
+    public function feuillesByStatut($statut)
+    {
+        return $this->feuillesRoutes()->where('etat', $statut)->count();
+    }
+    public function getNomCompletAttribute()
+    {
+        return $this->user->prenom . ' ' . $this->user->nom;
     }
 }

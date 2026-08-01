@@ -1,3 +1,6 @@
+@php
+    use Illuminate\Support\Str;
+@endphp
 @extends('layouts.convoyeur')
 
 @section('title', 'Détail feuille de route')

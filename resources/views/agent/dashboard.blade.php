@@ -1,3 +1,7 @@
+@php
+    use Illuminate\Support\Str;
+    use App\Models\coli;
+@endphp
 @extends('layouts.agent')
 
 @section('title', 'Tableau de bord')
